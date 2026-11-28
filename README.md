@@ -53,14 +53,14 @@
 
 今天该做的（1 件，按优先级）：
   🔗 2 个文件引用失效
-     → 跑 `mem_day refs` 看是哪些记忆指向了不存在的文件
+     → 跑 `mem.py integrity` 看是哪些记忆指向了不存在的文件
 
 不用管的：
   · audit 建议修 28 条 —— 都是「偏长」这类，不影响检索
   · 告警里的降级 60 条 —— 缺列补 None，是正常现象
   · signal 26 条 —— 长文没命中信号词表，多数是语义重要但措辞不同
 
-其他：插件自检 模块 6 / 本次无新异常
+其他：插件自检 模块 4 / 本次无新异常
 
 结论：⚠ 1 件事要做
 ```
@@ -68,15 +68,13 @@
 **刻意分成三区**：该做的 / 不用管的 / 其他。
 把"提醒"和"问题"分开，避免报警疲劳——**修不好的东西不进日报，否则人会对警告脱敏**。
 
-## 六个工具，一句话各管什么
+## 四个工具，一句话各管什么
 
 | 工具 | 一句话 | 动作数 |
 |---|---|---|
 | `mem_day` | **日常**：开工提醒（`start` 支持 `--full`）/ 今天该做什么 / 到期约定 | 3 |
-| `mem_maint` | **整理**：去重、衰减、索引、时间线、图谱 | 7 |
-| `mem_query` | **查**：按项目、按人、按词、按关系、按文件、**按改动频率**（含 `--json`） | 9 |
-| `mem_backup` | **救生**：导出成纯文本 / 从纯文本重建（**默认关闭**，见下） | 2 |
-
+| `mem_maint` | **整理**：冲突查重、僵尸筛查、引用完整性、写作质量、**归档**（唯一能改库的） | 5 |
+| `mem_query` | **查**：项目全景、1 跳关联、时间回溯、文件检索、项目资产 | 6 |
 | `mem_backup` | **备份 / 恢复 / 自检 / 告警**：导纯文本、重建库、模块与契约层自检、诊断包 | 3 |
 
 **`mem.py <动作名>` 可以直接写**（`mem.py daily` == `mem.py check daily`）——不用记它在哪个工具下。
@@ -114,16 +112,16 @@ paths.*          本机设施路径（没配就跳过）
 | **存 / 改 / 归档** | ✅ `memory_remember` / `memory_update` | ❌ 不重复造 |
 | **检索** | ✅ `memory_search`（BM25 + 自动注入） | ✅ **增强**：`why`（为什么命中）/ `expand`（1 跳关联）/ `hipporag`（多跳）/ `file` / `dump` |
 | **项目视角** | ✅ `memory_project`（注入给模型的格式） | ✅ `project`（**统计视角**：条数 / 分布 / 最近更新 / 待办 / 重复嫌疑） |
-| **体检** | ❌ | ✅ `mem_day` **16 个动作** |
-| **维护** | ✅ `memory_dream`（只整理**当前窗口**） | ✅ `mem_maint` **7 个**（其中 `dream` 补全库盲区） |
+| **体检** | ❌ | ✅ `mem_day` **3 个动作** |
+| **维护** | ✅ `memory_dream`（只整理**当前窗口**） | ✅ `mem_maint` **5 个**（含 `archive`，是唯一能改库的） |
 | **备份** | ❌ | ✅ `mem_backup`（**自包含救生圈**，插件坏了也能跑） |
 | **告警 / 自检** | ❌ | ✅ `mem_backup`（status / diag） |
 
 **一句话**：本体管「记忆怎么活」，本插件管「记忆健不健康」。
 
-**「查」这一类**包括了 `mem_query` 的 9 个：`expand`（1 跳）/ `hipporag`（多跳）/ `file`（**文件式检索**：搜 `memory-export/` 的副本 + `docs/`）/ `dump`（导出）/ `people`（人物）/ `assets`（项目资产）/ **`why`（为什么命中）** / **`project`（项目全景）** / **`hotfiles`（哪些文件改得最勤）**。
+**「查」这一类**是 `mem_query` 的 6 个：`project`（项目全景）/ `expand`（1 跳关联）/ `recall`（时间回溯）/ `file`（**文件式检索**）/ `assets`（项目资产）/ `why`（为什么命中）/ `dump`（导出）/ `people`（人物）/ `assets`（项目资产）/ **`why`（为什么命中）** / **`project`（项目全景）** / **`hotfiles`（哪些文件改得最勤）**。
 
-忘了动作名就跑 `mem_day(action="help")`——它先按「我想干什么」列，再给完整清单。
+忘了动作名就跑 `mem.py list`——按组列出全部 17 个动作。
 
 ## 遇到问题怎么办
 
@@ -150,8 +148,7 @@ mem.py diag --out diag.txt
 ### 想直接看错误
 
 ```bash
-mem.py alert          # 插件自己记的错误（一行一条 JSON，来自 state/errors.jsonl）
-mem.py status         # 模块 / 脚本 / 契约层 / 库，连不连得上
+mem.py backup status   # 模块 / 脚本 / 契约层 / 库，连不连得上 + 最近的告警
 ```
 
 ## 架构
@@ -161,16 +158,18 @@ lib/index.js          控制层：发现模块 + 注册工具，不含任何业�
 modules/
   feature/            逻辑层
     check/              mem_day    3 动作
-    maint/              mem_maint    7 动作
-    query/              mem_query    9 动作
+    maint/              mem_maint    5 动作
+    query/              mem_query    6 动作
   observe/            观察层
   backup/             救生层（有意自包含）
-    rescue/             mem_backup   2 动作
+    rescue/             mem_backup   3 动作
 py-core/              基础层
+  mem.py                统一入口（按 module.json 分发，`mem.py <动作名>`）
   mem_db.py             连库 / 探列 / 缺列补 NULL / 状态计数 / 写日志
   decay.py              衰减公式（max(0) 写死，以后不可能漏）
   text.py               分词 / Jaccard / 关键词集合
   out.py                输出格式（title / section / item / action）
+  paths.py              路径解析（工作区 / 插件根 / state 目录）
 ```
 
 **层间规矩**
@@ -190,9 +189,10 @@ py-core/              基础层
 
 ## 状态
 
-- 41 个 Python 脚本 / 4264 行（测试在 tests/ 里另有 5 个 / 871 行）
-- 冒烟测试 **30/30**
-- 已装进 desktop profile
+- **49 个 Python 文件 / 8015 行**（modules 43 + py-core 6）
+- **4 个工具 / 17 个动作**（2026-11-28 从 6 个 42 动作精简）
+- 测试在 `tests/` 里另有 18 个脚本
+- 已装进 desktop profile，当前 **0.5.0**
 
 ## 开发
 
@@ -210,6 +210,19 @@ py-core/              基础层
 ## 安装
 
 **前置**：先装 [`meow-memory`](https://github.com/Phant0Meow/dsh-meow-memory)——本插件维护的是它的库。
+
+### 0. 拿到包
+
+**从 [Release](https://github.com/scrapfox149/dsh-memory-maint/releases) 下 `dsh-memory-maint-<版本>.tgz`** ——
+那是一个标准 npm 包，64 个文件 / 约 150 KB，**解压即用**。
+
+| 你的环境 | 怎么装 |
+|---|---|
+| **有 pnpm / npm** | `pnpm add <路径>/dsh-memory-maint-0.5.0.tgz`（或 `npm install`） |
+| **没有包管理器** | 解压 → `package/` 里的内容整个放进 `~/.dsh/profiles/desktop/node_modules/dsh-memory-maint/` |
+| **想跟源码** | `git clone` 后同上，或走宿主市场装 |
+
+**包里不含你的 `config.json`**（只有 `config.example.json`）——**升级不会覆盖你的配置**。
 
 ### 1. 登记到 profile
 
@@ -237,16 +250,24 @@ py-core/              基础层
 |---|---|
 | Python 脚本（`py-core/`、`modules/`） | **下次调用即生效**（每次都是新进程） |
 | `lib/index.js` | **必须重启宿主**（desktop 版只能人工重启） |
+| `package.json`（版本号 / exports / dsh 字段） | **必须重启宿主** |
 
 ### 3. 验证
 
 调 `mem_backup status`，应该看到：
 
 ```
-模块 6 个 / 脚本 35 个
-  ✅ backup   rescue   mem_backup   命令 2 / 脚本 2
-  ✅ feature  check    mem_day    命令 13 / 脚本 13
-  ...
+=== dsh-memory-maint 自检 ===
+
+模块 4 个 / 脚本 40 个
+  ✅ backup   rescue   mem_backup   命令 3 / 脚本 2
+  ✅ feature  check    mem_day      命令 3 / 脚本 16
+  ✅ feature  maint    mem_maint    命令 5 / 脚本 9
+  ✅ feature  query    mem_query    命令 6 / 脚本 13
+
+契约层: ✅ py-core/mem_db.py
+维护规范: ✅ docs/DEVELOPING.md
+记忆库: ✅ memory.db（...）
 ```
 
 看不到这行就是没装好——**别用"没报错"当装好了**。

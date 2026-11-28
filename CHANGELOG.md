@@ -47,6 +47,15 @@
   `describe()` 的命名空间列表**。而本插件本来就自己读写 `config.json`，
   前端直接 `fetch` 这份文件即可，零宿主耦合。
 
+### 发布物
+
+- **[`dsh-memory-maint-0.5.0.tgz`](https://github.com/scrapfox149/dsh-memory-maint/releases/download/v0.5.0/dsh-memory-maint-0.5.0.tgz)**
+  —— 标准 npm 包，64 个文件 / 151.5 KB，挂在本 Release 的资产里
+  - 所有条目以 `package/` 开头，含 `package.json` / `lib/` / `modules/` / `py-core/` / 三份 docs
+  - **不含用户的 `config.json`**（只有 `config.example.json`），升级不会覆盖配置
+  - 不含 `__pycache__` / `.git` / `node_modules`
+- **三种安装方式**：`pnpm add <tgz>` / 手动解压到 `node_modules/dsh-memory-maint/` / `git clone`
+
 ### 测试
 
 **HTTP 端点：23 项全过**（`tmp/fulltest/test-http-endpoints.py`）
