@@ -75,6 +75,11 @@ def check_modules():
                     ok_manifest = bool(tool)
                 except Exception:
                     ok_manifest = False
+            else:
+                # 2026-11-28：没有 module.json 的目录是**被别的模块引用的脚本库**，
+                # 不是独立模块（如 observe/status、observe/alert 合并后）。
+                # 以前会报「模块缺 manifest ❌」，属于误报，这里直接跳过。
+                continue
             scripts, bad = [], []
             pd = os.path.join(d, "py")
             if os.path.isdir(pd):

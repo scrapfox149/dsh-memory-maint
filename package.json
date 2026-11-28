@@ -1,6 +1,6 @@
 {
   "name": "dsh-memory-maint",
-  "version": "0.4.5",
+  "version": "0.5.0",
   "description": "记忆库维护插件：去重、衰减、变更、体检、查询。逻辑在 Python（自包含），Node 层只做工具注册与转发。",
   "type": "module",
   "license": "MIT",
@@ -15,6 +15,7 @@
   "main": "lib/index.js",
   "exports": {
     ".": "./lib/index.js",
+    "./client": "./lib/client.js",
     "./package.json": "./package.json",
     "./cordis.patch.yml": "./cordis.patch.yml"
   },
@@ -34,6 +35,14 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-settings"
+      ],
+      "immediately": true
     }
   },
   "peerDependencies": {

@@ -12,7 +12,7 @@
     print(title("日常体检（memory.db）"))
     print(section("今天该做的"))
     print(item("过期约定 2 条"))
-    print(action("跑 mem_check promises 看详情"))
+    print(action("跑 mem.py daily promises 看详情"))
     print(ok("文件引用 36 个全部有效"))
 
 输出效果：
@@ -21,7 +21,7 @@
 
     -- 今天该做的 --
       · 过期约定 2 条
-         → 跑 mem_check promises 看详情
+         → 跑 mem.py daily promises 看详情
       ✅ 文件引用 36 个全部有效
 
 约定（不强制，但新脚本请遵守）：

@@ -1,19 +1,12 @@
 {
   "tool": "mem_query",
-  "description": "记忆库查询：关系展开、多跳检索、全文搜索、导出当前",
+  "description": "记忆库深水查询：管项目全景、图谱展开、时间回溯、文件关联、项目资产和命中溯源。当自动注入不够用、需要主动深挖上下文或排查为什么搜出某条记忆时用。",
   "commands": {
-    "expand": "py/memory-expand.py",
-    "hipporag": "py/memory-hipporag.py",
-    "file": "py/memory-file-search.py",
-    "dump": "py/memory-dump-active.py",
-    "people": "py/memory-people.py",
-    "why": "py/memory-why.py",
     "project": "py/memory-project.py",
-    "assets": "py/memory-assets.py",
-    "hotfiles": "py/memory-hotfiles.py",
-    "history": "py/memory-history.py",
+    "expand": "py/memory-expand.py",
     "recall": "py/memory-recall.py",
-    "stale": "py/memory-stale.py",
-    "conflict": "py/memory-conflict.py"
+    "file": "py/memory-file-search.py",
+    "assets": "py/memory-assets.py",
+    "why": "py/memory-why.py"
   }
 }

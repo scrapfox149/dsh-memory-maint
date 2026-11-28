@@ -7,6 +7,71 @@
 
 ---
 
+## [0.5.0] - 2026-11-28
+
+> 用户 2026-11-29 00:28 确认发版。
+
+### 新增
+
+- **设置页（`lib/client.js`，988 行）** —— 第一次有可视化配置界面
+  - 七个配置段分三组：平时怎么用 / 备份存放位置（高危）/ 项目资料
+  - **每个字段旁边一个问号**，悬浮或点击出气泡说明（`FieldLabel` 组件）
+  - **路径字段带「浏览…」按钮**，直接弹系统目录选择框（`uiWorkspace.pickDirectory()`
+    或桌面端的 `globalThis.__DSH_DIRECTORY_PICKER__.pick()`）
+  - **数组字段带「浏览添加…」**（追加不覆盖、自动去重）
+  - **「开工清单（四问五思）」折叠区**，直接在页面里编辑 `start-checklist.md`，
+    保存后下次 `mem.py start` 生效（不用重启）
+- **服务端本地接口（`lib/index.js`）** —— 只监听 `127.0.0.1:19527`
+  - `GET /config` 读合并后的配置（默认值 + 磁盘，保留 `_comment`）
+  - `POST /config` 写回（拒绝 `__proto__`/`prototype`/`constructor`）
+  - `GET /checklist` / `POST /checklist` 读写开工清单（文件不存在时返回内置默认，永不 404）
+  - 端口可用 `DSH_MEMORY_CONFIG_PORT` 环境变量覆盖
+
+### 修复
+
+- **写入失败时界面显示与磁盘不一致** —— `handleCommit` 改成返回 `Promise<boolean>`，
+  四处写入口（浏览按钮、失焦提交，string 与 array 各两个）失败时回滚草稿态
+- **串行写队列可能被单次失败卡死** —— `queueRef.current = task.then(() => undefined)`
+- **保存开工清单后「还没有自己的清单文件」提示不消失** —— 补 `setIsDefault(false)`
+- **端口被别的程序占用时错误信息误导人** —— 加 `safeJson()`，
+  content-type 不是 JSON 时报「可能是 19527 端口被其他程序占用」
+- **鼠标从问号移向气泡时气泡立刻收起** —— `onMouseLeave` 移到外层容器
+- **`selftest` 段（37 个历史脚本名）不该给用户看** —— 分组里过滤掉
+
+### 重大设计变更
+
+- **配置数据不走宿主的 `settings.describe()` 了**，改成插件自己起本地 HTTP 服务。
+  原因：这个宿主（dsh 0.1.7）不认第三方插件的 `Config` 声明，
+  试了 10 种写法（`settings.register` / `installSection` / `export const Config` × zod
+  与 schemastery / `export const name` / patch 补节点 / 最小 schema …）**全部进不了
+  `describe()` 的命名空间列表**。而本插件本来就自己读写 `config.json`，
+  前端直接 `fetch` 这份文件即可，零宿主耦合。
+
+### 测试
+
+**HTTP 端点：23 项全过**（`tmp/fulltest/test-http-endpoints.py`）
+- 起独立 Node 实例（`DSH_MEMORY_WORKSPACE` = 临时目录 + 随机端口）
+- **生产 `config.json` 测试前后 SHA-256 完全一致**
+- 覆盖：正常读写、3 个危险键拒绝、参数校验、深层路径创建、1MB 超长请求、坏 JSON、
+  非字符串 text、404、CORS 预检、并发写
+
+**升级链 + 回滚：8 项全过**（`tmp/fulltest/test-upgrade-chain.py`）
+- 旧版 config 的段 / `_comment` / 用户配置项在新版里都在
+- 3 个有意改名单独标注：`mem_check→mem_day`、`mem_status`/`mem_alert`→并入 `mem_backup`
+
+### ⚠ 未测项（发版后需要持续观察）
+
+- **长时间运行的内存泄漏**：设置页反复开关、`ChecklistSection` 反复展开保存、
+  气泡反复开关 —— **今晚没测**（需要连续跑几小时观察进程占用）。
+  已知的监听器都有 `useEffect` 清理函数，但**未实测验证**。
+- **真实浏览器 UI 的边界情况**：长标签、极窄窗口下气泡位置；折叠面板在
+  「保存后重渲染」时是否保持展开态 —— 靠手动试过，**没有自动化覆盖**。
+- **`assets` 段（对象）**：现在只读 JSON，没有键值对编辑器，所以没有写入路径可测。
+- **桌面端 `globalThis.__DSH_DIRECTORY_PICKER__`**：用户实测能弹窗，
+  但那是运行时行为，**脚本碰不到**。
+
+---
+
 ## [0.4.5] - 2026-11-26
 
 ### 新增

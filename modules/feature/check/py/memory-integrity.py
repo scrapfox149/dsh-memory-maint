@@ -82,7 +82,7 @@ def main():
         total = grab(out, r"文件路径:\s*(\d+)", "?")
         missing = grab(out, r"不存在的:\s*(\d+)", "?")
         if missing not in ("0", "?"):
-            todo.append("文件引用失效 %s 个（跑 mem.py check refs 看是哪些）" % missing)
+            todo.append("文件引用失效 %s 个（跑 mem.py maint integrity 看是哪些）" % missing)
         else:
             okays.append("文件引用 %s 个全部有效" % total)
         print("  文件引用 共 %s 个 / 失效 %s 个" % (total, missing))
@@ -99,7 +99,7 @@ def main():
         else:
             bad = grab(out, r"问题\s*(\d+)\s*项", "0")
             if bad not in ("0",):
-                todo.append("AGENTS 声明的 %s 项有问题（跑 mem.py check agents）" % bad)
+                todo.append("AGENTS 声明的 %s 项有问题（跑 mem.py maint integrity 看详情）" % bad)
             else:
                 okays.append("AGENTS 声明 %s 项全部通过" % passed)
             print("  AGENTS   通过 %s 项 / 问题 %s 项" % (passed, bad))
@@ -125,7 +125,7 @@ def main():
     else:
         bad = grab(out, r"问题\s*(\d+)|失效\s*(\d+)", None)
         if bad not in (None, "0"):
-            todo.append("归档检查发现问题 %s 处（跑 mem.py check archive）" % bad)
+            todo.append("归档检查发现问题 %s 处（跑 mem.py maint integrity 看详情）" % bad)
         else:
             okays.append("归档无问题")
         print("  归档     %s" % ("有问题" if bad not in (None, "0") else "正常"))

@@ -443,7 +443,7 @@ def main():
         print("  **要现在设置吗？** 让 AI 带你看 CONFIG.md 的 backup 段，或直接说路径。")
         print()
         print("  用户问「能不能改 / 能不能关」→ 照上面答；细节看 CONFIG.md。")
-        print("  随时能重看：mem_check help（有「可以改的」一节）")
+        print("  随时能重看：mem.py list（有「可以改的」一节）")
         mark_config_tipped()
 
 
@@ -469,6 +469,9 @@ def main():
         head = git_head()
         if head:
             print("最近提交：%s" % head)
+        # 2026-11-28：轻量分支也要有结论行（冒烟测试靠它判断"跑完了"）
+        print()
+        print("结论：开工检查完成（轻量版，改脚本时自动展开完整版）")
         _mark_start_ran()
         return 0
 
@@ -493,6 +496,7 @@ def main():
     except Exception as e:
         print("当前：(读库失败：%s)" % str(e)[:60])
 
+    todos = []
     try:
         todos = [r for r in load(["project"])
                  if (r.get("subcategory") or "") == "todo"
@@ -505,6 +509,13 @@ def main():
     head = git_head()
     if head:
         print("最近提交：%s" % head)
+
+    # 2026-11-28：加结论行，和其他动作统一（冒烟测试靠它判断"跑完了"）
+    print()
+    if todos:
+        print("结论：开工检查完成，有 %d 条待办先看一眼" % len(todos))
+    else:
+        print("结论：开工检查完成，没有待办，直接干活")
 
     _mark_start_ran()
     return 0

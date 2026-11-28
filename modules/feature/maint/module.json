@@ -1,13 +1,24 @@
 {
   "tool": "mem_maint",
-  "description": "记忆库维护筛查（只读）：去重、衰减、变更摘要、全局整理、索引、时间线、图谱",
+  "description": "记忆库清理与维护：管冲突查重、僵尸筛查、引用完整性、写作质量检查及归档写入。每周 5 分钟体检、每月清理过时条目或发现新旧记忆打架时用。",
   "commands": {
-    "dedup": "py/memory-dedup.py",
-    "decay": "py/memory-decay.py",
-    "changelog": "py/memory-changelog.py",
-    "dream": "py/memory-global-dream.py",
-    "index": "py/memory-index.py",
-    "timeline": "py/memory-timeline.py",
-    "map": "py/memory-map.py"
-  }
+    "conflict": "../query/py/memory-conflict.py",
+    "stale": "../query/py/memory-stale.py",
+    "integrity": {
+      "script": "../check/py/memory-integrity.py",
+      "skipIf": "ci"
+    },
+    "quality": {
+      "script": "../check/py/memory-quality.py",
+      "skipIf": "ci"
+    },
+    "archive": "py/memory-archive.py"
+  },
+  "order": [
+    "conflict",
+    "stale",
+    "integrity",
+    "quality",
+    "archive"
+  ]
 }

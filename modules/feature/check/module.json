@@ -1,38 +1,14 @@
 {
-  "tool": "mem_check",
-  "description": "记忆库体检（只读）：写作规则、健康、文件引用、AGENTS 一致性、权重、来源、归档",
+  "tool": "mem_day",
+  "description": "日常开工与体检：开工提醒、每日三区报告、到期约定。每天开始干活前跑 start，每天看一眼 daily 的「该做什么」区，有带期限的约定就顺带看 promises。",
   "commands": {
+    "start": "py/memory-start.py",
     "daily": "py/memory-daily.py",
-    "help": "py/memory-help.py",
-    "audit": "py/memory-audit.py",
-    "health": "py/memory-health.py",
-    "refs": "py/check-memory-refs.py",
-    "agents": {
-      "script": "py/check-agents.py",
-      "skipIf": "ci"
-    },
-    "agentsmem": "py/check-agents-memory.py",
-    "signal": "py/memory-signal-check.py",
-    "source": "py/memory-source-check.py",
-    "archive": "py/memory-archive-check.py",
-    "promises": "py/memory-promises.py",
-    "sample": "py/memory-sample.py",
-    "weight2": {
-      "script": "py/memory-weight-check2.py",
-      "skipIf": "ci"
-    },
-    "quality": "py/memory-quality.py",
-    "integrity": "py/memory-integrity.py",
-    "start": "py/memory-start.py"
+    "promises": "py/memory-promises.py"
   },
   "order": [
-    "agents",
-    "agentsmem",
-    "refs",
-    "audit",
-    "health",
-    "signal",
-    "source",
-    "archive"
+    "start",
+    "daily",
+    "promises"
   ]
 }

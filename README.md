@@ -2,7 +2,7 @@
 
 给 **DSH 记忆库**做维护的一套工具：**体检、去重、衰减、检索、备份**。
 
-> 44 个 Python 脚本 · 6 个 MCP 工具 / **38 个动作**
+> 40 个 Python 脚本 · **4 个工具 / 17 个动作** · 带可视化设置页
 > 逻辑全在 Python，Node 层只做工具注册与转发。
 
 ---
@@ -23,20 +23,37 @@
 
 **发现问题时**（🔗 两个文件引用失效）：
 
-![mem_check 发现问题](docs/mem-check-found.png)
+![mem_day 发现问题](docs/mem-check-found.png)
 
 **一切正常时**：
 
-![mem_check 全绿](docs/mem-check.png)
+![mem_day 全绿](docs/mem-check.png)
 
-`mem_check`（不传参数就是日常体检）：
+## 设置页（可视化配置）
+
+插件自带一个设置页，在 **DSH 设置 → 记忆维护**：
+
+- **七个配置段分三组**：平时怎么用 / 备份存放位置（改错会丢备份）/ 项目资料
+- **每个字段旁边一个问号**，鼠标悬浮或点击出说明
+- **路径字段带「浏览…」**，直接弹系统目录选择框
+- **数组字段带「浏览添加…」**（追加不覆盖，自动去重）
+- **「开工清单（四问五思）」折叠区**，直接在页面里改 `start-checklist.md`，
+  保存后下次 `mem.py start` 生效（**不用重启**）
+
+> 实现上不走宿主的 `settings.describe()` —— 这个宿主的 settings 服务不认第三方插件的
+> `Config` 声明（试了 10 种写法）。改成插件自己起一个只监听 `127.0.0.1:19527` 的
+> 本地 HTTP 接口，前端 `fetch` 它。端口可用 `DSH_MEMORY_CONFIG_PORT` 覆盖。
+
+---
+
+`mem_day`（不传参数就是日常体检）：
 
 ```
 === 日常体检（memory.db）===
 
 今天该做的（1 件，按优先级）：
   🔗 2 个文件引用失效
-     → 跑 `mem_check refs` 看是哪些记忆指向了不存在的文件
+     → 跑 `mem_day refs` 看是哪些记忆指向了不存在的文件
 
 不用管的：
   · audit 建议修 28 条 —— 都是「偏长」这类，不影响检索
@@ -55,18 +72,18 @@
 
 | 工具 | 一句话 | 动作数 |
 |---|---|---|
-| `mem_check` | **体检**：今天该做什么（`start` 支持 `--full`）/ 写得对不对 / 引用还在不在 / 这个项目有什么 | 16 |
+| `mem_day` | **日常**：开工提醒（`start` 支持 `--full`）/ 今天该做什么 / 到期约定 | 3 |
 | `mem_maint` | **整理**：去重、衰减、索引、时间线、图谱 | 7 |
 | `mem_query` | **查**：按项目、按人、按词、按关系、按文件、**按改动频率**（含 `--json`） | 9 |
 | `mem_backup` | **救生**：导出成纯文本 / 从纯文本重建（**默认关闭**，见下） | 2 |
-| `mem_alert` | **告警**：插件自己有没有带病运行 | 2 |
-| `mem_status` | **自检 + 诊断包**：模块/脚本/契约层连不连得上；出 BUG 用 `mem.py diag` 打一份脱敏诊断贴给开发者 | 2 |
+
+| `mem_backup` | **备份 / 恢复 / 自检 / 告警**：导纯文本、重建库、模块与契约层自检、诊断包 | 3 |
 
 **`mem.py <动作名>` 可以直接写**（`mem.py daily` == `mem.py check daily`）——不用记它在哪个工具下。
 
 **忘了动作名**：跑 `mem.py help`——它先按「我想干什么」列，再给完整清单。
 
-**AI 看到的不是 38 个名字，是 6 个工具**——每个工具的 `action` 参数有 `enum`，动作名在里面选，不用背。
+**AI 看到的不是 17 个名字，是 4 个工具**——每个工具的 `action` 参数有 `enum`，动作名在里面选，不用背。
 
 ## 配置（七段，改完即时生效）
 
@@ -97,16 +114,16 @@ paths.*          本机设施路径（没配就跳过）
 | **存 / 改 / 归档** | ✅ `memory_remember` / `memory_update` | ❌ 不重复造 |
 | **检索** | ✅ `memory_search`（BM25 + 自动注入） | ✅ **增强**：`why`（为什么命中）/ `expand`（1 跳关联）/ `hipporag`（多跳）/ `file` / `dump` |
 | **项目视角** | ✅ `memory_project`（注入给模型的格式） | ✅ `project`（**统计视角**：条数 / 分布 / 最近更新 / 待办 / 重复嫌疑） |
-| **体检** | ❌ | ✅ `mem_check` **16 个动作** |
+| **体检** | ❌ | ✅ `mem_day` **16 个动作** |
 | **维护** | ✅ `memory_dream`（只整理**当前窗口**） | ✅ `mem_maint` **7 个**（其中 `dream` 补全库盲区） |
 | **备份** | ❌ | ✅ `mem_backup`（**自包含救生圈**，插件坏了也能跑） |
-| **告警 / 自检** | ❌ | ✅ `mem_alert` / `mem_status` |
+| **告警 / 自检** | ❌ | ✅ `mem_backup`（status / diag） |
 
 **一句话**：本体管「记忆怎么活」，本插件管「记忆健不健康」。
 
 **「查」这一类**包括了 `mem_query` 的 9 个：`expand`（1 跳）/ `hipporag`（多跳）/ `file`（**文件式检索**：搜 `memory-export/` 的副本 + `docs/`）/ `dump`（导出）/ `people`（人物）/ `assets`（项目资产）/ **`why`（为什么命中）** / **`project`（项目全景）** / **`hotfiles`（哪些文件改得最勤）**。
 
-忘了动作名就跑 `mem_check(action="help")`——它先按「我想干什么」列，再给完整清单。
+忘了动作名就跑 `mem_day(action="help")`——它先按「我想干什么」列，再给完整清单。
 
 ## 遇到问题怎么办
 
@@ -143,12 +160,10 @@ mem.py status         # 模块 / 脚本 / 契约层 / 库，连不连得上
 lib/index.js          控制层：发现模块 + 注册工具，不含任何业务逻辑
 modules/
   feature/            逻辑层
-    check/              mem_check   16 动作
+    check/              mem_day    3 动作
     maint/              mem_maint    7 动作
     query/              mem_query    9 动作
   observe/            观察层
-    alert/              mem_alert    2 动作
-    status/             mem_status   2 动作（status / diag）
   backup/             救生层（有意自包含）
     rescue/             mem_backup   2 动作
 py-core/              基础层
@@ -190,7 +205,7 @@ py-core/              基础层
 七段配置全在 `config.json`（默认放工作区的 `tools/dsh-memory-maint/`，**升级不丢**）（AI 名字 / 开工清单 / 工具开关 / 备份路径 / 本机设施 / 导出去向），
 **改配置不用改代码**。每一项的说明、默认值、常见问法见 **[docs/CONFIG.md](docs/CONFIG.md)**。
 
-跑 mem_check help 也能看到摘要——**AI 第一次运行就能知道有这些可配置**。
+跑 mem_day help 也能看到摘要——**AI 第一次运行就能知道有这些可配置**。
 
 ## 安装
 
@@ -225,12 +240,12 @@ py-core/              基础层
 
 ### 3. 验证
 
-调 `mem_status`（不传参数），应该看到：
+调 `mem_backup status`，应该看到：
 
 ```
 模块 6 个 / 脚本 35 个
   ✅ backup   rescue   mem_backup   命令 2 / 脚本 2
-  ✅ feature  check    mem_check    命令 13 / 脚本 13
+  ✅ feature  check    mem_day    命令 13 / 脚本 13
   ...
 ```
 

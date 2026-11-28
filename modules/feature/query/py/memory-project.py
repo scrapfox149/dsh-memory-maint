@@ -65,6 +65,12 @@ def main():
             print("现有项目（按条目数）：")
             for p, n in sorted(names.items(), key=lambda x: -x[1]):
                 print("  %-20s %d 条" % (p, n))
+            print()
+            # 2026-11-28：加结论行，和其他动作统一（冒烟测试靠它判断"跑完了"）
+            print("结论：共 %d 个项目，%d 条 active（明细：mem.py query project <项目名>）"
+                  % (len(names), sum(names.values())))
+        else:
+            print("结论：库里还没有任何项目标记")
         return 0
 
     # 2026-11-25 #12/#13：--json 给程序看；--decisions/--quotes/--todo 按子类过滤（可组合）
@@ -203,7 +209,7 @@ def main():
         for sim, (t1, r1), (t2, r2) in dups[:5]:
             print("  %.2f  [%s] %s" % (sim, t1, str(r1.get("id") or "")[:12]))
             print("        [%s] %s" % (t2, str(r2.get("id") or "")[:12]))
-        print("  （要处理跑 mem.py dedup，别照这个直接删）")
+        print("  （要处理跑 mem.py maint conflict，别照这个直接删）")
         print()
 
     print("结论：%s 有 %d 条 active%s%s" % (

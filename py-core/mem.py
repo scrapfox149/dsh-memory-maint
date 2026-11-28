@@ -21,7 +21,7 @@
   python mem.py list                  # 看所有组和命令
   python mem.py check                 # 全量体检（order 里那几项依次跑）
   python mem.py check refs            # 只跑文件引用检查
-  python mem.py refs                  # 同上，不用记分组
+  python mem.py archive lesson:xxx     # 归档（补闭环）
   python mem.py daily                 # 日常体检
   python mem.py maint dedup           # 去重扫描
   python mem.py expand "备份"          # 关系展开
@@ -171,7 +171,7 @@ def show_list(groups, as_json=False):
                 extra = "  [args: %s]" % " ".join(spec["args"])
             print("   mem.py %-6s %-10s → %s%s" % (g, k, v, extra))
         print()
-    print("也可以直接用动作名：mem.py daily / mem.py refs / mem.py dedup")
+    print("也可以直接用动作名：mem.py daily / mem.py start / mem.py archive")
     print()
     print("备份/恢复保持独立：backup-memory.ps1 / backup-meow.py / backup-watchdog.py /")
     print("                    memory-export.py / memory-restore.py")

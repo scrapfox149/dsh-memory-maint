@@ -77,10 +77,10 @@ def main():
     n_over = len([l for l in out.split("\n") if "已过期" in l])
     if n_over:
         todo.append((1, "⏰ 已过期约定 %d 条" % n_over,
-                     "→ 跑 `mem_check promises` 看是哪些，该做完的做完、该改期的改期", out))
+                     "→ 跑 `mem.py daily promises` 看是哪些，该做完的做完、该改期的改期", out))
     elif n_due:
         todo.append((2, "⏰ 今天到期约定 %d 条" % n_due,
-                     "→ 跑 `mem_check promises` 看详情", out))
+                     "→ 跑 `mem.py daily promises` 看详情", out))
 
     # ---- 2. 写作规则：只有「必须修」算该做 ----
     ok, out = run("modules/feature/check/py/memory-audit.py")
@@ -88,7 +88,7 @@ def main():
     n_minor = grep_int(out, r"建议修（(\d+)）", 0)
     if n_must:
         todo.append((3, "📝 必须修 %d 条写作问题" % n_must,
-                     "→ 跑 `mem_check audit` 看明细", out))
+                     "→ 跑 `mem.py maint quality` 看明细", out))
     if n_minor:
         ignore.append(("audit 建议修 %d 条" % n_minor, "都是「偏长」这类，不影响检索"))
 
@@ -97,7 +97,7 @@ def main():
     n_missing = grep_int(out, r"不存在的:\s*(\d+)")
     if n_missing:
         todo.append((2, "🔗 %d 个文件引用失效" % n_missing,
-                     "→ 跑 `mem_check refs` 看是哪些记忆指向了不存在的文件", out))
+                     "→ 跑 `mem.py maint integrity` 看是哪些记忆指向了不存在的文件", out))
     else:
         okay.append("文件引用 %s 个全部有效" % (grep_int(out, r"文件路径:\s*(\d+)") or "?"))
 
@@ -105,7 +105,7 @@ def main():
     ok, out = run("modules/observe/status/py/memory-status.py")
     if "一切正常" not in out:
         todo.append((1, "🔧 插件自检不通过",
-                     "→ 跑 `mem_status` 看哪块有问题", out))
+                     "→ 跑 `mem.py backup status` 看哪块有问题", out))
     else:
         okay.append("插件自检 %s" % (("模块%s" % grep_int(out, r"模块\s*(\d+)")) if "模块" in out else "通过"))
 
@@ -199,7 +199,7 @@ def main():
         print()
         for t, why in ignore:
             print("  · %s —— %s" % (t, why))
-        print("  （忘了动作名就跑 `mem_check help`）")
+        print("  （忘了动作名就跑 `mem.py list`）")
     elif todo and not advanced:
         # 有问题时提示"要看全部信息加 --advanced"，没问题时不提——**提示本身也是噪音**。
         # 这比"要用户记得有这个参数"贴「自然想起来」：它在该出现的时候出现。

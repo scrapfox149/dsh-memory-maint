@@ -145,6 +145,12 @@ def main():
                 print("  %-16s %s" % (n, ", ".join(dirs) if isinstance(dirs, list) else dirs))
         print()
         print("（在 config.json 的 assets 段里给项目配目录，就能扫文件；不配只列记忆）")
+        # 2026-11-28：加结论行，和其他动作统一（冒烟测试靠它判断"跑完了"）
+        print()
+        if names:
+            print("结论：%d 个项目配了资产目录（看明细：mem.py query assets <项目名>）" % len(names))
+        else:
+            print("结论：还没有项目配资产目录")
         return 0
 
     want_json = "--json" in args
