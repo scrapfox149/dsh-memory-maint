@@ -47,6 +47,26 @@
   `describe()` 的命名空间列表**。而本插件本来就自己读写 `config.json`，
   前端直接 `fetch` 这份文件即可，零宿主耦合。
 
+### 文档
+
+- **`README.md` 与实际数据对齐**（一处一处核出来的，改了 15 处）
+  - `六个工具` → **四个**；`mem_maint 7` / `mem_query 9` / `mem_backup 2` → **5 / 6 / 3**
+  - 工具表里 **`mem_backup` 曾出现两行**（2 动作 + 3 动作）→ 删重复
+  - `mem_day 16 个动作` / `mem_maint 7 个` → **3 / 5**
+  - `mem_day(action="help")` → **`mem.py list`**（`help` 已在精简时删掉）
+  - `mem.py alert` / `mem.py status` → **`mem.py backup status`**
+  - 架构图里 `maint 7` / `query 9` / `backup 2` → **5 / 6 / 3**
+  - `py-core` 列表补 `mem.py`（统一入口）和 `paths.py`（路径解析）
+  - 状态：`41 个脚本 / 4264 行`、`测试 5 个` → **49 个 Python 文件 / 8015 行**、测试 **18 个**
+  - 安装验证的示例输出 `模块 6 个 / 脚本 35 个` → **模块 4 / 脚本 40**
+  - 示例里 `mem_day refs` → `mem.py integrity`（`refs` 早并入 `integrity`）
+- **新增「拿到包」一节** —— 三种装法（`pnpm add <tgz>` / 手动解压 / `git clone`），
+  并注明**包里不含用户的 `config.json`**
+- **生效方式表补一行**：`package.json`（版本号 / exports / dsh 字段）改动**必须重启宿主**
+
+> 为什么单独列：这版之前 README 里的数字全是 0.4.x 时代的，
+> **装上 0.5.0 的人会看到「六个工具」「41 个脚本」——和实际对不上**。
+
 ### 发布物
 
 - **[`dsh-memory-maint-0.5.0.tgz`](https://github.com/scrapfox149/dsh-memory-maint/releases/download/v0.5.0/dsh-memory-maint-0.5.0.tgz)**
@@ -70,16 +90,23 @@
 
 ### ⚠ 未测项（发版后需要持续观察）
 
-- **长时间运行的内存泄漏**：设置页反复开关、`ChecklistSection` 反复展开保存、
-  气泡反复开关 —— **今晚没测**（需要连续跑几小时观察进程占用）。
-  已知的监听器都有 `useEffect` 清理函数，但**未实测验证**。
+- **长时间运行的内存泄漏**（[#23](https://github.com/scrapfox149/dsh-memory-maint/issues/23)）：
+  设置页反复开关、`ChecklistSection` 反复展开保存、气泡反复开关 —— **今晚没测**
+  （需要连续跑几小时观察进程占用）。已知的监听器都有 `useEffect` 清理函数，但**未实测验证**。
 - **真实浏览器 UI 的边界情况**：长标签、极窄窗口下气泡位置；折叠面板在
   「保存后重渲染」时是否保持展开态 —— 靠手动试过，**没有自动化覆盖**。
-- **`assets` 段（对象）**：现在只读 JSON，没有键值对编辑器，所以没有写入路径可测。
+- **`assets` 段不能新增项目键**（[#24](https://github.com/scrapfox149/dsh-memory-maint/issues/24)）：
+  每个已存在的项目能改它对应的文件夹列表，但**没法新增一个项目**。
 - **桌面端 `globalThis.__DSH_DIRECTORY_PICKER__`**：用户实测能弹窗，
   但那是运行时行为，**脚本碰不到**。
 
 ---
+
+### 已知限制
+
+- **前端端口写死 19527**（[#25](https://github.com/scrapfox149/dsh-memory-maint/issues/25)）：
+  后端支持 `DSH_MEMORY_CONFIG_PORT` 覆盖，但 `lib/client.js` 里是常量 ——
+  改了环境变量，设置页会找不到接口。**要么做到，要么明确不支持。**
 
 ## [0.4.5] - 2026-11-26
 
