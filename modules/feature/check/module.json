@@ -4,11 +4,13 @@
   "commands": {
     "start": "py/memory-start.py",
     "daily": "py/memory-daily.py",
-    "promises": "py/memory-promises.py"
+    "promises": "py/memory-promises.py",
+    "status": "../../observe/status/py/memory-status.py"
   },
   "order": [
     "start",
     "daily",
-    "promises"
+    "promises",
+    "status"
   ]
 }

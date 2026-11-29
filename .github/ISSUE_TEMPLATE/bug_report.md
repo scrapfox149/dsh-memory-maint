@@ -9,7 +9,7 @@ assignees: ''
 ## 先跑这一步（很重要）
 
 ```bash
-mem.py diag --out diag.txt
+mem.py status --diag --out diag.txt
 ```
 
 它会把**版本 / 环境 / 最近错误 / 配置（已脱敏）**打成一个文件，
@@ -37,7 +37,7 @@ mem.py diag --out diag.txt
 ## 诊断包
 
 ```
-mem.py diag 的输出（或者附件 diag.txt）
+mem.py status --diag 的输出（或者附件 diag.txt）
 ```
 
 ## 其他

@@ -105,7 +105,7 @@ def main():
     ok, out = run("modules/observe/status/py/memory-status.py")
     if "一切正常" not in out:
         todo.append((1, "🔧 插件自检不通过",
-                     "→ 跑 `mem.py backup status` 看哪块有问题", out))
+                     "→ 跑 `mem.py status` 看哪块有问题", out))
     else:
         okay.append("插件自检 %s" % (("模块%s" % grep_int(out, r"模块\s*(\d+)")) if "模块" in out else "通过"))
 

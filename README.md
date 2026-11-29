@@ -128,7 +128,7 @@ paths.*          本机设施路径（没配就跳过）
 ### 先看一眼自检输出
 
 ```bash
-mem.py backup status
+mem.py status
 ```
 
 它会打包 **版本 / 环境 / 最近错误 / 运行流水 / 配置（已脱敏）**——
@@ -143,12 +143,12 @@ mem.py backup status
 | **[提 Issue](https://github.com/scrapfox149/dsh-memory-maint/issues/new/choose)** | 行为不对、报错、跟文档不符——**模板会提示你贴 `diag`** |
 | **邮件 `scrapfox149@foxmail.com`** | 不方便公开的（涉及你自己的数据） |
 
-提 Issue 时**把 `mem.py backup status` 的输出贴上去**就行（记得先扫一眼有没有不想公开的路径）。
+提 Issue 时**把 `mem.py status` 的输出贴上去**就行（记得先扫一眼有没有不想公开的路径）。
 
 ### 想直接看错误
 
 ```bash
-mem.py backup status   # 模块 / 脚本 / 契约层 / 库，连不连得上 + 最近的告警
+mem.py status   # 模块 / 脚本 / 契约层 / 库，连不连得上 + 最近的告警
 ```
 
 ## 架构
@@ -254,7 +254,7 @@ py-core/              基础层
 
 ### 3. 验证
 
-调 `mem_backup status`，应该看到：
+调 `mem_day status`，应该看到：
 
 ```
 === dsh-memory-maint 自检 ===

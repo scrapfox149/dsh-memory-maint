@@ -3,7 +3,6 @@
   "description": "灾备与系统自检：管纯文本导出备份、从导出重建库，以及插件健康状态与错误告警。出故障排查、迁移环境或需要手动备份恢复时用。",
   "commands": {
     "export": "py/memory-export.py",
-    "restore": "py/memory-restore.py",
-    "status": "../../observe/status/py/memory-status.py"
+    "restore": "py/memory-restore.py"
   }
 }
