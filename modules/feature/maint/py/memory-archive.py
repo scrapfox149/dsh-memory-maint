@@ -84,7 +84,16 @@ def parse_args(argv):
         else:
             ids.append(a)
         i += 1
-    return ids, yes, reason, as_json
+    # 2026-11-29：按顺序去重。
+    # 同一 ID 传两遍会让 plan 里出现两条，真归档时 --reason 前缀会插两次
+    # （content 开头变成两行说明），而且第二次是"已归档→再归档"的无效操作。
+    seen = set()
+    uniq = []
+    for x in ids:
+        if x not in seen:
+            seen.add(x)
+            uniq.append(x)
+    return uniq, yes, reason, as_json
 
 
 def find_entry(conn, token):
@@ -181,8 +190,10 @@ def main(argv):
                 print("  %-40s %s" % (tok, e))
 
     if not yes:
-        print()
-        print("结论：只做了计划，没有改库。加 --yes 执行。")
+        # --json 时只留纯 JSON（这两个 print 不能打，否则 json.loads 报 Extra data）
+        if not as_json:
+            print()
+            print("结论：只做了计划，没有改库。加 --yes 执行。")
         return 0
 
     # 真改
@@ -220,8 +231,9 @@ def main(argv):
     finally:
         conn.close()
 
-    print()
-    print("结论：✅ 归档 %d 条%s" % (
+    if not as_json:
+        print()
+        print("结论：✅ 归档 %d 条%s" % (
         changed, ("；%d 个 id 没找到" % len(errors)) if errors else ""))
     return 0
 

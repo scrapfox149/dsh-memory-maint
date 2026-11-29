@@ -122,8 +122,11 @@ def check_db():
         tiers = count_status_sql(DB)
         info["tiers"] = tiers
         info["total_active"] = sum(v["active"] for v in tiers.values() if v)
-    except sqlite3.Error as e:
-        info["error"] = str(e)
+    except (sqlite3.Error, RuntimeError, OSError, ValueError) as e:
+        # 2026-11-29 修：原来只捕 sqlite3.Error，
+        # 但 mem_db.connect() 在「库损坏 / 不是 SQLite」时抛的是 **RuntimeError**，
+        # 库路径是目录时也是 RuntimeError —— 漏捕就把堆栈直接冒到用户面前了。
+        info["error"] = "%s: %s" % (type(e).__name__, e)
     return info
 
 
@@ -143,6 +146,10 @@ def main():
         problems.append("契约层 py-core/mem_db.py 不存在")
     if not db.get("exists"):
         problems.append("记忆库不存在：%s" % db.get("path"))
+    # 2026-11-29 修：库「存在但读不了」（损坏 / 不是 SQLite / 权限）时，
+    # exists 是 True 但 error 有值 —— 原来这里不看 error，会报「一切正常」。
+    elif db.get("error"):
+        problems.append("记忆库读不了：%s | %s" % (db.get("path"), db.get("error")))
 
     total_scripts = sum(len(m["scripts"]) for m in mods)
     result = {

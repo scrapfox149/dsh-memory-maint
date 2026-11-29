@@ -5,13 +5,14 @@
     "name": "DeepSeek"
   },
   "assets": {
-    "_comment": "mem_check assets <项目>：项目名 → 要扫的目录（相对工作区或绝对路径）。没配的项目只列记忆。",
+    "_comment": "mem.py assets <项目>：项目名 → 要扫的目录（相对工作区或绝对路径）。没配的项目只列记忆。",
     "示例项目": [
       "docs"
     ]
   },
   "start": {
-    "_comment": "mem_check start（开工前提示）的行为",
+    "_comment": "mem.py start（开工前提示）的行为",
+    "checklist": "start-checklist.md",
     "expandOnPyChanges": true,
     "expandOnDocsOnly": false,
     "timeoutSeconds": 10,

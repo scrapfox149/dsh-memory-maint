@@ -76,8 +76,19 @@ def load_checklist(cfg):
     文件里 `>` 开头的行是**写给人看的说明**，不打印（想留备注就用它）。
     """
     name = cfg.get("checklist") or "start-checklist.md"
-    path = os.path.join(ROOT, name)
-    if os.path.isfile(path):
+    # 绝对路径直接用；相对文件名按「工作区优先、插件根兜底」找
+    if os.path.isabs(name):
+        cand = [name]
+    else:
+        cand = []
+        try:
+            from paths import workspace_root
+            cand.append(os.path.join(workspace_root(), "tools", "dsh-memory-maint", name))
+        except Exception:
+            pass
+        cand.append(os.path.join(ROOT, name))
+    path = next((p for p in cand if os.path.isfile(p)), None)
+    if path:
         try:
             with open(path, encoding="utf-8") as f:
                 lines = [l.rstrip("\n") for l in f]
@@ -93,21 +104,42 @@ def load_checklist(cfg):
     return DEFAULT_CHECKLIST.strip(), "内置默认"
 
 
+# 配置路径候选：**工作区优先，插件根兜底**。
+# 依据 docs/CONFIG.md（2026-11-25）：配置放工作区，插件根那份只是老用户兜底。
+# 对标 lib/index.js 的 writableConfigPath()——设置页写的就是工作区那份。
+# 2026-11-29 改：原来这里只读插件根，导致「设置页改了 start 段、mem.py start 不认」。
+def _config_candidates():
+    out = []
+    try:
+        from paths import workspace_root
+        out.append(os.path.join(workspace_root(), "tools", "dsh-memory-maint", "config.json"))
+    except Exception:
+        pass
+    out.append(os.path.join(ROOT, "config.json"))
+    return out
+
+
+def _read_json_first(paths):
+    """按顺序找第一个能读通的 JSON；全都读不了返回 {}（不抛）。"""
+    import json as _json
+    for p in paths:
+        if not os.path.isfile(p):
+            continue
+        try:
+            with open(p, encoding="utf-8-sig") as f:
+                return _json.load(f)
+        except Exception:
+            continue          # 这份坏了，试下一份
+    return {}
+
+
 def load_config():
     cfg = dict(DEFAULTS)
-    path = os.path.join(ROOT, "config.json")
-    if not os.path.isfile(path):
-        return cfg
-    try:
-        import json
-        with open(path, encoding="utf-8") as f:
-            raw = json.load(f)
-        sec = raw.get("start") or {}
-        for k, v in DEFAULTS.items():
-            if k in sec and not isinstance(sec[k], dict):
-                cfg[k] = sec[k]
-    except Exception:
-        pass          # 配置坏了就用默认，不因为配置让命令崩
+    raw = _read_json_first(_config_candidates())
+    sec = raw.get("start") or {}
+    for k, v in DEFAULTS.items():
+        if k in sec and not isinstance(sec[k], dict):
+            cfg[k] = sec[k]
     return cfg
 
 

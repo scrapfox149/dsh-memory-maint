@@ -77,7 +77,7 @@
 | `mem_query` | **查**：项目全景、1 跳关联、时间回溯、文件检索、项目资产 | 6 |
 | `mem_backup` | **备份 / 恢复 / 自检 / 告警**：导纯文本、重建库、模块与契约层自检、诊断包 | 3 |
 
-**`mem.py <动作名>` 可以直接写**（`mem.py daily` == `mem.py check daily`）——不用记它在哪个工具下。
+**`mem.py <动作名>` 可以直接写**（`mem.py daily` == `mem.py day daily`）——不用记它在哪个工具下。
 
 **忘了动作名**：跑 `mem.py help`——它先按「我想干什么」列，再给完整清单。
 
@@ -110,7 +110,7 @@ paths.*          本机设施路径（没配就跳过）
 | 功能 | `meow-memory`（本体） | 本插件 |
 |---|---|---|
 | **存 / 改 / 归档** | ✅ `memory_remember` / `memory_update` | ❌ 不重复造 |
-| **检索** | ✅ `memory_search`（BM25 + 自动注入） | ✅ **增强**：`why`（为什么命中）/ `expand`（1 跳关联）/ `hipporag`（多跳）/ `file` / `dump` |
+| **检索** | ✅ `memory_search`（BM25 + 自动注入） | ✅ **增强**：`why`（为什么命中）/ `expand`（关联展开）/ `recall`（时间回溯）/ `file`（文件式检索）/ `assets`（项目资产） |
 | **项目视角** | ✅ `memory_project`（注入给模型的格式） | ✅ `project`（**统计视角**：条数 / 分布 / 最近更新 / 待办 / 重复嫌疑） |
 | **体检** | ❌ | ✅ `mem_day` **3 个动作** |
 | **维护** | ✅ `memory_dream`（只整理**当前窗口**） | ✅ `mem_maint` **5 个**（含 `archive`，是唯一能改库的） |
@@ -125,16 +125,16 @@ paths.*          本机设施路径（没配就跳过）
 
 ## 遇到问题怎么办
 
-### 先打一份诊断包
+### 先看一眼自检输出
 
 ```bash
-mem.py diag --out diag.txt
+mem.py backup status
 ```
 
 它会打包 **版本 / 环境 / 最近错误 / 运行流水 / 配置（已脱敏）**——
 **脱敏**：token / 密码 / 密钥 → `***`；**本机路径只保留最后两段**（看不到你的用户名）。
 
-**自己看一眼再决定发不发**，文件是纯文本，7 KB 左右。
+它打印模块 / 脚本 / 契约层 / 记忆库四层状态和最近告警。**本机路径都在你屏幕上，贴之前自己扫一眼**。
 
 ### 往哪发
 
@@ -143,7 +143,7 @@ mem.py diag --out diag.txt
 | **[提 Issue](https://github.com/scrapfox149/dsh-memory-maint/issues/new/choose)** | 行为不对、报错、跟文档不符——**模板会提示你贴 `diag`** |
 | **邮件 `scrapfox149@foxmail.com`** | 不方便公开的（涉及你自己的数据） |
 
-提 Issue 时**把 `diag.txt` 拖进去当附件**就行，不用手工整理。
+提 Issue 时**把 `mem.py backup status` 的输出贴上去**就行（记得先扫一眼有没有不想公开的路径）。
 
 ### 想直接看错误
 
@@ -205,7 +205,7 @@ py-core/              基础层
 七段配置全在 `config.json`（默认放工作区的 `tools/dsh-memory-maint/`，**升级不丢**）（AI 名字 / 开工清单 / 工具开关 / 备份路径 / 本机设施 / 导出去向），
 **改配置不用改代码**。每一项的说明、默认值、常见问法见 **[docs/CONFIG.md](docs/CONFIG.md)**。
 
-跑 mem_day help 也能看到摘要——**AI 第一次运行就能知道有这些可配置**。
+跑 `mem.py list` 也能看到全部动作——**AI 第一次运行就能知道有这些可配置**。
 
 ## 安装
 

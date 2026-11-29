@@ -19,11 +19,20 @@
     for it in load(tiers=["lesson"], status="active"):
         it["tier"], it["id"], it["content"], it["importance"]
 """
-from paths import workspace_root  # noqa: E402
 import json
 import os
 import sqlite3
 import sys
+
+# 2026-11-29 修：把「本文件所在目录」加进 sys.path，之后才能 import 同目录的 paths。
+# 原来 `from paths import ...` 写在所有 import 之前 —— 直接 `python mem_db.py` 做自检时
+# 连 sys 都还没导入，没法先改 sys.path，于是报 ModuleNotFoundError: No module named 'paths'。
+# （被别的脚本 import 时本来就没问题，因为调用方已经把自己的 py-core 加进去了。）
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+
+from paths import workspace_root  # noqa: E402
 
 # 库路径：先读环境变量（沙箱/测试用），否则用活库
 DB = (os.environ.get("DSH_MEMORY_DB")
@@ -66,7 +75,11 @@ def connect(db=None):
         raise RuntimeError(
             "记忆库路径指向的是一个**目录**，不是文件：%s\n"
             "  → 应该是 …\\.dsh-meow\\memory.db 这种文件路径" % path)
-    con = sqlite3.connect("file:%s?mode=ro" % path, uri=True)
+    # 2026-11-29：不再裸拼 "file:%s?mode=ro"。
+    # SQLite 的 URI 规范把 # 当片段、? 当参数起点、% 当转义符，
+    # 路径里一旦有这些字符就会连错库或直接报错。Path.as_uri() 会做百分号转义。
+    from pathlib import Path
+    con = sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)
     try:
         con.execute("select 1").fetchone()
     except sqlite3.DatabaseError as exc:
@@ -126,14 +139,6 @@ def count_by_status(db=None):
         if st in res[it["tier"]]:
             res[it["tier"]][st] += 1
     return res
-
-
-if __name__ == "__main__":
-    rows = load(status="active")
-    print("契约层自检：读到 %d 条 active" % len(rows))
-    for t, c in count_by_status().items():
-        if sum(c.values()):
-            print("  %-8s active %3d  stale %3d  archived %3d" % (t, c["active"], c["stale"], c["archived"]))
 
 
 def count_status_sql(db=None):
@@ -351,3 +356,11 @@ def fetch(tier, cols, status=None, db=None, where=None, params=()):
         return [tuple(r) for r in con.execute(sql, args)]
     finally:
         con.close()
+
+
+if __name__ == "__main__":
+    rows = load(status="active")
+    print("契约层自检：读到 %d 条 active" % len(rows))
+    for t, c in count_by_status().items():
+        if sum(c.values()):
+            print("  %-8s active %3d  stale %3d  archived %3d" % (t, c["active"], c["stale"], c["archived"]))

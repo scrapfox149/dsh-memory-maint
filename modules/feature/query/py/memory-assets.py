@@ -51,11 +51,26 @@ SKIP_NAMES = {"errors.jsonl", "runtime.log", "tool-sync.log", "config-tipped",
 
 
 def load_cfg():
-    p = os.path.join(PLUGIN_ROOT, "config.json")
+    """读配置：**工作区优先，插件根兜底**（docs/CONFIG.md，2026-11-25 起）。
+
+    2026-11-29 改：原来只读 PLUGIN_ROOT，导致设置页里配的 assets.<项目> 目录不生效
+    —— 设置页写的是工作区那份（lib/index.js 的 writableConfigPath）。
+    装到 profile 后两者不是同一个文件，这个差别才会暴露（开发时工作区==插件根，看不出）。
+    """
+    cand = []
     try:
-        return json.load(io.open(p, encoding="utf-8-sig"))
+        cand.append(os.path.join(workspace_root(), "tools", "dsh-memory-maint", "config.json"))
     except Exception:
-        return {}
+        pass
+    cand.append(os.path.join(PLUGIN_ROOT, "config.json"))
+    for p in cand:
+        if not os.path.isfile(p):
+            continue
+        try:
+            return json.load(io.open(p, encoding="utf-8-sig"))
+        except Exception:
+            continue        # 这份坏了，试下一份
+    return {}
 
 
 def projects_of(row):
