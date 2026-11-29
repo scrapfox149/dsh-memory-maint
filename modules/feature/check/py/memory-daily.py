@@ -8,6 +8,7 @@
 
 设计：只读；任一项失败继续；`--verbose` 展开明细；`--quiet` 只列该做的。
 """
+import json
 import os
 import re
 import subprocess
@@ -131,6 +132,23 @@ def main():
                      "→ 跑 `mem.py maint integrity` 看是哪些记忆指向了不存在的文件", out))
     else:
         okay.append("文件引用 %s 个全部有效" % (grep_int(out, r"文件路径:\s*(\d+)") or "?"))
+
+    # ---- 3.5 宿主加载的工具 vs 磁盘（#22）----
+    # 只有**真不一致**才提示。一致 / 尚无记录 → 完全静默（不制造报警疲劳）。
+    # 用 status --json 拿结构化结果，不解析人话输出。
+    try:
+        r = subprocess.run([PY, os.path.join(ROOT, "modules/observe/status/py/memory-status.py"),
+                            "--json"],
+                           capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=120,
+                           env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        _ts = (json.loads(r.stdout).get("tool_sync") or {}) if r.stdout.strip() else {}
+    except Exception:
+        _ts = {}
+    if _ts.get("status") in ("stale", "other-copy"):
+        _hint = _ts.get("text", "宿主加载与磁盘不一致")
+        todo.append((2, "🔁 %s" % _hint.lstrip("⚠ "),
+                     "→ 重启宿主即可同步；跑 `mem.py status` 看精确 diff", None))
 
     # ---- 4. 自检 ----
     ok, out = run("modules/observe/status/py/memory-status.py")

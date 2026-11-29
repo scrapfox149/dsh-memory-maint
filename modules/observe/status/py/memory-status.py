@@ -29,6 +29,7 @@
 import datetime
 import http.client
 import json
+import io
 import os
 import platform
 import re
@@ -318,6 +319,16 @@ def _state_dir(ws):
     return None
 
 
+def _same_file_path(a, b):
+    """两个**目录**路径是否指向同一处（大小写不敏感，Windows）。"""
+    if not a or not b:
+        return False
+    try:
+        return os.path.samefile(a, b)
+    except (OSError, ValueError):
+        return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+
 def _same_file(a, b):
     if not a or not b:
         return False
@@ -410,6 +421,164 @@ def _check_backup(ws, cfg_raw):
         "mtime": mtime,
         "size_kb": size_kb,
     }
+
+
+def _read_loaded_actions(ws):
+    """读宿主写的 loaded-actions.json。读不了/坏了都返回 None（当"无记录"）。"""
+    sd = _state_dir(ws)
+    if not sd:
+        return None
+    p = os.path.join(sd, "loaded-actions.json")
+    if not os.path.exists(p):
+        return None
+    try:
+        with io.open(p, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else None
+    except Exception:
+        # 读到半个 JSON 也当"无记录"——**绝不拖崩 status**（宿主那边是原子写，
+        # 正常不会有半截；这里只是最后一道保险）
+        return None
+
+
+def _disk_actions():
+    """磁盘上 module.json 声明的全部动作：{(tool, action): script}"""
+    out = {}
+    mods_dir = os.path.join(ROOT, "modules")
+    if not os.path.isdir(mods_dir):
+        return out
+    for layer in sorted(os.listdir(mods_dir)):
+        base = os.path.join(mods_dir, layer)
+        if not os.path.isdir(base):
+            continue
+        for dir_name in sorted(os.listdir(base)):
+            mf = os.path.join(base, dir_name, "module.json")
+            if not os.path.exists(mf):
+                continue
+            try:
+                with io.open(mf, encoding="utf-8") as f:
+                    meta = json.load(f)
+            except Exception:
+                continue
+            tool = meta.get("tool")
+            if not tool:
+                continue
+            for act, spec in (meta.get("commands") or {}).items():
+                script = spec if isinstance(spec, str) else (spec or {}).get("script") or ""
+                out[(tool, act)] = script
+    return out
+
+
+def _pid_alive(pid):
+    """进程还在不在。Windows 上用 OpenProcess，不用 os.kill(pid, 0)。"""
+    if not pid:
+        return False
+    if os.name != "nt":
+        try:
+            os.kill(int(pid), 0)
+            return True
+        except OSError:
+            return False
+    try:
+        import ctypes
+        PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+        h = ctypes.windll.kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
+        if not h:
+            return False
+        # 还活着的话退出码是 STILL_ACTIVE(259)
+        code = ctypes.c_ulong()
+        ok = ctypes.windll.kernel32.GetExitCodeProcess(h, ctypes.byref(code))
+        ctypes.windll.kernel32.CloseHandle(h)
+        return bool(ok) and code.value == 259
+    except Exception:
+        return False
+
+
+def _check_tool_sync(ws):
+    """对比「宿主加载的动作」和「磁盘上的动作」。
+
+    返回 dict：
+      status: 'ok' | 'none' | 'stale' | 'other-copy'
+      text:   给人看的一行摘要
+      lines:  详细 diff（只在不一致时非空）
+      is_problem: 要不要算进 problems（只有 stale 算）
+    """
+    info = _read_loaded_actions(ws)
+    if not info:
+        return {"status": "none",
+                "text": "· 尚无记录（还没通过宿主启动过）",
+                "lines": [], "is_problem": False}
+
+    # 闸②：宿主进程已经不在 → 这是历史旧记录
+    if not _pid_alive(info.get("hostPid")):
+        return {"status": "none",
+                "text": "· 尚无记录（上次的宿主已退出，那条记录已过期）",
+                "lines": [], "is_problem": False}
+
+    # 闸①：宿主加载的是另一份副本（开发目录 vs profile）
+    host_root = info.get("pluginRoot") or ""
+    if host_root and not _same_file_path(host_root, ROOT):
+        return {"status": "other-copy",
+                "text": ("⚠ 宿主加载的是另一份副本：%s" % host_root),
+                "lines": ["当前脚本在：%s" % ROOT,
+                          "→ 先把工作区代码同步到 profile，再重启宿主"],
+                "is_problem": True}
+
+    loaded = {}
+    for t_ in (info.get("tools") or []):
+        tool = t_.get("tool")
+        for a in (t_.get("actions") or []):
+            if tool and a.get("action"):
+                loaded[(tool, a["action"])] = a.get("script") or ""
+    disk = _disk_actions()
+
+    only_disk = sorted(set(disk) - set(loaded))      # 磁盘新增（未加载）
+    only_host = sorted(set(loaded) - set(disk))      # 磁盘已删（宿主仍残留）
+    changed = sorted(k for k in (set(disk) & set(loaded)) if disk[k] != loaded[k])
+
+    n_loaded = len(loaded)
+    if not (only_disk or only_host or changed):
+        return {"status": "ok",
+                "text": "✅ 已同步（%d 个工具 / %d 个动作）" % (
+                    len(info.get("tools") or []), n_loaded),
+                "lines": [], "is_problem": False}
+
+    lines = []
+    if only_disk:
+        lines.append("磁盘新增（未加载）：%s" %
+                     ", ".join("%s:%s" % k for k in only_disk[:6]) +
+                     ("…" if len(only_disk) > 6 else ""))
+    if only_host:
+        lines.append("磁盘已删（宿主仍残留）：%s" %
+                     ", ".join("%s:%s" % k for k in only_host[:6]) +
+                     ("…" if len(only_host) > 6 else ""))
+    if changed:
+        lines.append("脚本路径已变更：%s" %
+                     ", ".join("%s:%s" % k for k in changed[:6]) +
+                     ("…" if len(changed) > 6 else ""))
+    lines.append("→ 重启宿主即可同步")
+
+    # 版本附注：只在"磁盘版本 < 宿主已加载版本"时加，不瞎猜
+    try:
+        with io.open(os.path.join(ROOT, "package.json"), encoding="utf-8") as f:
+            disk_ver = json.load(f).get("version")
+    except Exception:
+        disk_ver = None
+    host_ver = info.get("version")
+    if disk_ver and host_ver and disk_ver != host_ver:
+        # 粗略比：只判断"看起来更低"，不做完整 semver
+        try:
+            def _v(s):
+                return tuple(int(x) for x in str(s).split(".")[:3])
+            if _v(disk_ver) < _v(host_ver):
+                lines.append("磁盘版本 %s 低于宿主已加载的 %s —— 可能装的是旧版" %
+                             (disk_ver, host_ver))
+        except Exception:
+            pass
+
+    return {"status": "stale",
+            "text": "⚠ 不一致（宿主加载 %d 个动作，磁盘 %d 个）" % (n_loaded, len(disk)),
+            "lines": lines, "is_problem": True}
 
 
 def _check_http_server():
@@ -825,6 +994,14 @@ def run_status(as_json, out_path):
     core = check_core()
     db = check_db()
     problems = collect_problems(mods, core, db)
+    # 2026-11-29（#22）：宿主加载的动作 vs 磁盘上的动作。
+    # 只有"真不一致"才进 problems；"尚无记录"是中性信息（新用户/CI 都很正常）。
+    tool_sync = _check_tool_sync(_workspace_root())
+    if tool_sync.get("is_problem"):
+        msg = "宿主加载的工具与磁盘不一致：%s" % tool_sync["text"].lstrip("⚠ ")
+        if tool_sync.get("lines"):
+            msg += " —— " + "；".join(tool_sync["lines"][:2])
+        problems.append(msg)
     known_issues = build_known_issues(mods, shared)
 
     total_scripts = sum(len(m["scripts"]) for m in mods)
@@ -838,6 +1015,8 @@ def run_status(as_json, out_path):
         "db": db,
         "problems": problems,
         "known_issues": known_issues,
+        "tool_sync": {"status": tool_sync["status"], "text": tool_sync["text"],
+                      "lines": tool_sync.get("lines") or []},
     }
 
     if as_json:
@@ -879,6 +1058,11 @@ def run_status(as_json, out_path):
         for t, v in (db.get("tiers") or {}).items():
             if v:
                 lines.append("    %-8s active %3d  stale %3d  archived %3d" % (t, v["active"], v["stale"], v["archived"]))
+
+    # 2026-11-29（#22）：宿主加载状态。✅ 和 · 都算正常，只有 ⚠ 进 problems。
+    lines.append("宿主加载: %s" % tool_sync["text"])
+    for _l in (tool_sync.get("lines") or []):
+        lines.append("    %s" % _l)
 
     lines.append("\n已知问题（长期）：")
     for i in known_issues:
