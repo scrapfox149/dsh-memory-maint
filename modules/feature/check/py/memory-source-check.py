@@ -28,12 +28,15 @@ if sys.stdout is not None:
         pass
 
 from mem_db import DB, fetch  # 契约层统一（支持 DSH_MEMORY_DB 覆盖）
-TIERS = ["project", "topic", "fact", "lesson", "user", "rules", "soul"]
+# 2026-11-29 收窄：user/rules/soul 三层按规则不需要来源标记
+# （user 开篇就是「用户说/用户偏好」天然有来源；rules 是原则；soul 是自我认知）
+# 之前查这 3 层造成假阳性（quality 报 7 条，实际全是误报）
+TIERS = ["project", "topic", "fact", "lesson"]
 
 # 提到第三方
 MENTION = re.compile(r"离瞳|大肥鱼|年轻人|群里|群友|朋友|同事")
 # 有来源标记
-SOURCE = re.compile(r"用户原话|用户说|用户转达|离瞳转达|离瞳说|离瞳转述|大肥鱼说|大肥鱼给|转述|听说|据.{0,8}说|本人说")
+SOURCE = re.compile(r"用户原话|用户说|用户转达|离瞳转达|离瞳说|离瞳转述|大肥鱼说|大肥鱼给|转述|听说|据.{0,8}说|本人说|读源码|看源码|源码|鱼自己写的|实测|依据")
 bad = []
 for t in TIERS:
     try:
