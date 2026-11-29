@@ -305,9 +305,14 @@ def selftest():
 
     # ② 配置文件不存在 → 全用默认
     old_root = globals().get("ROOT")
+    # 2026-11-29：load_config 改成「工作区优先、插件根兜底」了，
+    # 只改 ROOT 不够 —— 工作区候选排在前面，会读到真实的 workspace 配置。
+    # 必须把 DSH_MEMORY_WORKSPACE 也指到临时目录，两份候选才都落在 tmpd 里。
+    old_ws = os.environ.get("DSH_MEMORY_WORKSPACE")
     try:
         tmpd = tempfile.mkdtemp()
         globals()["ROOT"] = tmpd
+        os.environ["DSH_MEMORY_WORKSPACE"] = tmpd
         cfg = load_config()
         check("无 config.json 时用默认", cfg == DEFAULTS)
 
@@ -326,6 +331,10 @@ def selftest():
     finally:
         if old_root is not None:
             globals()["ROOT"] = old_root
+        if old_ws is None:
+            os.environ.pop("DSH_MEMORY_WORKSPACE", None)
+        else:
+            os.environ["DSH_MEMORY_WORKSPACE"] = old_ws
 
     # ⑤ 输出的关键字样（保证四问/五思真的会打出来）
     src = open(os.path.abspath(__file__), encoding="utf-8").read()

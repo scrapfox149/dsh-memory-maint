@@ -75,7 +75,10 @@ def db_path():
 
 
 def export_dir():
-    return os.environ.get("DSH_MEMORY_EXPORT") or sub("memory-export")
+    # 2026-11-29：_DIR 优先（lib/index.js 传的是这个名字），旧名兜底
+    return (os.environ.get("DSH_MEMORY_EXPORT_DIR")
+            or os.environ.get("DSH_MEMORY_EXPORT")
+            or sub("memory-export"))
 
 
 # ⚠ 下面这个函数的逻辑要和内存-镜像保持一致：

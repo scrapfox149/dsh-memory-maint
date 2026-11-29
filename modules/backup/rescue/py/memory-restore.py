@@ -182,7 +182,7 @@ def restore(target):
     # ---- ④ 源文件检查 ----
     if not os.path.exists(SRC):
         raise RuntimeError("找不到导出文件：%s\n"
-                           "  （先跑 memory-export.py 导出，或用 DSH_MEMORY_EXPORT 指定目录）" % SRC)
+                           "  （先跑 memory-export.py 导出，或用 DSH_MEMORY_EXPORT_DIR 指定目录）" % SRC)
     try:
         with open(SRC, encoding="utf-8") as f:
             data = json.load(f)
