@@ -96,6 +96,36 @@ def parse_args(argv):
     return uniq, yes, reason, as_json
 
 
+def selftest():
+    """边界自测（B 方案）：不碰真库、不写文件，只测参数解析。"""
+    passed, failed = [], []
+
+    def check(name, ok, detail=""):
+        (passed if ok else failed).append(name)
+        print("  %s %s%s" % ("✅" if ok else "❌", name, ("  → " + detail) if detail else ""))
+
+    r = parse_args(["lesson:abc"])
+    check("单个 level:id", r == (["lesson:abc"], False, None, False), repr(r))
+
+    r = parse_args(["a", "--yes", "--reason", "说明"])
+    check("--yes + --reason", r[0] == ["a"] and r[1] is True and r[2] == "说明", repr(r))
+
+    r = parse_args(["b", "--reason=带等号"])
+    check("--reason= 写法", r[2] == "带等号", repr(r))
+
+    r = parse_args(["x", "y", "x", "z"])
+    check("按顺序去重", r[0] == ["x", "y", "z"], repr(r[0]))
+
+    r = parse_args(["--foo", "c"])
+    check("未知开关被跳过", r[0] == ["c"], repr(r[0]))
+
+    r = parse_args([])
+    check("没有 id 不炸", r == ([], False, None, False), repr(r))
+
+    print("\n自测：%d 通过 / %d 失败 / 共 %d" % (len(passed), len(failed), len(passed) + len(failed)))
+    return 0 if not failed else 1
+
+
 def find_entry(conn, token):
     """按 token 定位条目。支持 `level:id` 或裸 id。
 
@@ -135,6 +165,8 @@ def find_entry(conn, token):
 
 
 def main(argv):
+    if "--selftest" in argv:
+        return selftest()
     ids, yes, reason, as_json = parse_args(argv)
 
     if not ids:

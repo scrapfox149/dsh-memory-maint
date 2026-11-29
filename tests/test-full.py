@@ -152,7 +152,10 @@ def main():
     print("\n--- 2. 库不存在 ---")
     rc, out = run(["daily"], db=os.path.join(tmpd, "nope.db"))
     has_trace = "Traceback" in out
-    says_missing = ("不存在" in out) or ("No such" in out) or ("unable to open" in out)
+    # 2026-11-29（#20 之后）：mem.py 会改写成「这个动作需要记忆库，但没找到」，
+    # 不再回显原始异常里的「记忆库不存在」。两种说法都算可读提示。
+    says_missing = (("不存在" in out) or ("没找到" in out) or ("需要记忆库" in out)
+                    or ("No such" in out) or ("unable to open" in out))
     check("库不存在时给了人类可读的提示", says_missing, out.strip().split("\n")[-1][:80])
     # 有 Traceback 但最后一句是「库不存在」也算可接受（契约层设计如此）
     check("库不存在时不返回 0（不能假装成功）", rc != 0, "rc=%d" % rc)

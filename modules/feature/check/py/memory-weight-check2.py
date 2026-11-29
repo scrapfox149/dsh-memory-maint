@@ -21,8 +21,11 @@ if sys.stdout is not None:
 
 SNAP = os.path.join(workspace_root(), "tmp/memory-snapshot.json")
 if not os.path.exists(SNAP):
+    # 2026-11-29：mapexport 动作在 42 → 17 精简时已删，
+    # 原来让用户「先跑 mem.py maint mapexport」是在指一个不存在的命令。
     print("快照不存在：%s" % SNAP)
-    print("先跑 memory-map-export.py（mem.py maint mapexport）生成快照")
+    print("这份快照由 memory-map-export.py 生成（没有单独命令入口，跑一次冒烟测试会顺带生成）")
+    print("没有快照就先跳过这条复查——不影响 mem.py quality 的权重检查")
     sys.exit(1)
 with open(SNAP, encoding="utf-8") as f:
     items = json.load(f)

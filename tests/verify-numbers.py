@@ -75,20 +75,9 @@ def main():
     check("daily 报的 active 数 == 库", m and int(m.group(1)) == real_active,
           "报 %s / 实际 %d" % (m.group(1) if m else "?", real_active))
 
-    print("\n【② dump 的全量条数】")
-    out = run("dump")
-    m = re.search(r"active 条数[:：]\s*(\d+)", out)
-    check("dump 报的条数 == 库", m and int(m.group(1)) == real_active,
-          "报 %s / 实际 %d" % (m.group(1) if m else "?", real_active))
-
-    print("\n【③ dump --json 的 total】")
-    out = run("dump", "--json")
-    try:
-        d = json.loads(out)
-        check("dump --json total == 库", d.get("total") == real_active,
-              "报 %s / 实际 %d" % (d.get("total"), real_active))
-    except Exception as e:
-        check("dump --json total == 库", False, str(e)[:50])
+    # 2026-11-29：② dump / ③ dump --json 已删——dump 动作在 42 → 17 精简时
+    # 改名 export（写文件，不打印条数），没有可比的"条数出口"了。
+    # 「同一条数据多处一致」由 ① daily 和 ④⑤ project / assets 覆盖。
 
     print("\n【④ project dsh 的条数】")
     real_proj = 0
@@ -119,17 +108,7 @@ def main():
     except Exception as e:
         check("assets 的记忆数 == project 的条数", False, str(e)[:50])
 
-    print("\n【⑥ people 的各组数加起来 == 有来源标记的条数】")
-    out = run("people", "--json")
-    try:
-        d = json.loads(out)
-        # counts 现在按 groups 的实际 key 生成，所以逐 key 对得上才算对
-        ok = all(d["counts"].get(k) == len(v) for k, v in d["groups"].items())
-        total = sum(len(v) for v in d["groups"].values())
-        check("people 每个 counts[k] == len(groups[k])", ok,
-              "groups 合计 %d / counts 未标 %s" % (total, d["counts"].get("未标来源")))
-    except Exception as e:
-        check("people counts 之和 == groups 条目数", False, str(e)[:50])
+    # 2026-11-29：⑥ people 已删（统计并入 quality / recall），这条用例随之移除。
 
     print("\n【⑦ project dsh --todo 的条数 == 库里 todo 子类】")
     real_todo = 0

@@ -5,6 +5,102 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [未发布] - 2026-11-29
+
+> 0.5.1 之后攒的 7 个提交。**有 2 个新增能力，按语义化版本应是 minor**（→ 0.6.0），
+> 但版本号等收口时拍板。这一批的共同点：都是「装上去的人会觉得别扭」的地方，不是内部重构。
+
+### 新增
+
+- **宿主加载状态检测（#22）**——「命令行能用，工具里说没有」不再靠猜
+  - **现象**：装完新版不重启，`mem.py` 用的是磁盘最新 `module.json`，宿主用的还是启动时加载的那份
+  - **根因**：两边读的是不同时刻的快照，且以前没有任何地方记录「宿主到底加载了什么」
+  - **修法**：注册工具时把 `loadModules()` 的**全量动作**（不是热开关过滤后的 live）原子写进
+    `.local/state/loaded-actions.json`；`status` 四档对比 ——
+    `✅ 已同步` / `· 尚无记录`（中性，不进 problems）/ `⚠ 不一致`（三类精确 diff：磁盘新增 / 磁盘已删 / 路径变更）/ `⚠ 另一份副本`
+  - 两个防误报闸：`hostPid` 已死当无记录；`pluginRoot` 不同单独报
+  - **证据**：23 项（三档 + 两闸 + 坏 JSON 不崩）+ daily 5 项全过
+- **无记忆库时给出能照做的提示（#20）**
+  - **现象**：21 个动作直接抛 `FileNotFoundError: 记忆库不存在: <路径>`，用户不知道「为什么需要库」「哪些命令还能用」
+  - **修法**：`MemoryDbMissing` 异常**单行 65 字**说完（缺什么 + 责任在谁 + 三个排查方向 + 仍可用的动作）
+  - 踩的坑：第一版多行 → 被 `mem.py`（取 stderr 末行）和 `quality`（再截 80 字）两层裁成半句；
+    第二版 153 字仍被砍一半
+- **daily / quality 说清「为什么不用管」（#28）**
+  - **现象**：`不用管的：audit 建议修 258 条` + 硬编码的「都是「偏长」这类」
+  - **根因**：那句话是猜的。实测 258 条里 **208 是「关键词偏少」**、39 才是「正文偏长」
+  - **修法**：`memory-audit.py --summary` 输出分类计数；daily 变成
+    `audit 建议修 258 条（关键词偏少 208 条 / 正文偏长 39 条）` + 一句「不修不影响检索」；
+    **真正会污染检索的三类（关键词为空 / 含项目名 / 太泛）从「不用管」升级成「该做」**
+
+### 修复
+
+- **注销改挂 `ctx.effect`，不靠 `ctx.on('dispose')`（#116）**
+  - **现象**：宿主走 disable→enable 时 **19527 撞 EADDRINUSE**，1 秒轮询定时器泄漏
+  - **根因**：DSH 0.2.x 的 plugin_manager 路径上 `ctx.on('dispose')` 不保证触发；
+    而且 `ctx.on?.` 是可选调用，宿主没有 `ctx.on` 时清理逻辑根本不跑
+  - **修法**：两处改挂 `ctx.effect`（fiber 卸载必然调用），`dispose` 保留作双保险（close/stop 幂等）；
+    `installToolSwitches` 移进 effect 内，生命周期跟着走
+- **other-copy 是常态，不是故障（#22）**
+  - **现象**：每次重启 `status` 都报「⚠ 宿主加载的是另一份副本」
+  - **根因**：工作区=开发版、profile=运行版，本来就是两份，被当异常报了
+  - **修法**：改成中性信息、不进 problems；daily 不再提示（只认 stale）
+- **从 profile 副本跑时 `workspace_root()` 找不到（#22）**
+  - **根因**：从 `__file__` 往上找，profile 副本不在工作区里 → 永远失败
+  - **修法**：失败时按 `cwd` 兜底（从工作区调 profile 那份时的常见情形）
+  - **实测**：从 profile 跑，一致性对比真的通了（4 个工具 / 17 个动作）
+- **来源检查假阳性**——正则加「读源码」「鱼自己写的」两种合法前缀，排除 `user`/`rules`/`soul` 层
+- **3 个 .py 带 BOM**（`memory-daily.py` / `out.py` / `tests/test-units.py`）——
+  用 PowerShell `Set-Content -Encoding UTF8` 改文件造成的，PS 5.1 的 UTF8 带 BOM
+- `memory-quality.py` 里旧命令名 `mem.py check audit` → `mem.py maint quality`
+
+### 文档
+
+- **安装改成「优先用宿主插件管理页」**，手改 `package.json` 降为兜底
+- **说清本插件还没上市场**，要走「+ 添加插件」自己填地址；补兜底的触发条件
+
+### 已知遗留
+
+- **从 profile 副本跑 `mem.py` 时 `import mem_db` 就崩**（#22 之前就有）：
+  `DB` 定义里调 `workspace_root()`，于是 `check_db` 报「记忆库不存在：None」。
+  用户从工作区正常跑没这问题。
+
+---
+
+### 测试（收口时补的）
+
+- **测试和 17 动作对不上，长期是红的** —— 这是这一批里最该先修的东西
+  - **现象**：`test-newfeat` 20 项里 7 项失败、`test-full` 42 项里 1 项、`test-numbers` 7 项里 3 项、
+    `test-design` 14 项里 2 项、`switch-test` 14 项里 4 项
+  - **根因**：11-28 把 42 个动作精简到 17 个（`audit` → `quality`、`help` → `list`、
+    `people`/`dump` 删除、`clear` 删除、6 个工具减到 4 个），**测试没跟着改**
+  - **修法**：逐项映射到现存动作——`audit --all` → `quality --summary`、
+    `clear` → `status --diag --out`、`help` → `list`、`people/dump --json` → `assets/status --json`、
+    工具数从硬编码 6 改成常量 `TOOL_COUNT = 4`
+- **`mem.py` 的无库提示把路径吞掉了**（真 bug）
+  - **现象**：提示显示成「找的是：mem.py list / start / file / status」——问它缺哪个文件，它答可用动作
+  - **根因**：按冒号切分异常文本，但新文案是 `记忆库不存在: <路径> —— 建议…`（半角冒号 + 长尾巴），
+    切完拿到的是一整段建议
+  - **修法**：先按「记忆库不存在」切出剩余，再按「——」取路径
+- **`memory-weight-check2` 的指引指向已删动作**
+  - 快照不存在时提示「先跑 `mem.py maint mapexport`」，而 `mapexport` 在精简时就删了
+  - 改成说明「由 memory-map-export.py 生成，没有单独命令入口」
+- **`memory-archive.py` 缺 `--selftest`**（B 方案：白名单外的脚本必须自带）
+  - 补 6 项纯函数自测（参数解析 / 去重 / 未知开关 / 空输入），不碰真库
+
+### 收口测试结果（2026-11-29 深夜）
+
+| 层 | 结果 |
+|---|---|
+| 冒烟 `test-mem-plugin` | **39 / 39** |
+| 单元 `test-units` | **30 / 30** |
+| 新功能 `test-newfeat` | **21 / 21** |
+| 全量 `test-full` | **42 / 42** |
+| 开关 `switch-test` | **14 / 14** |
+| 只读 `verify-readonly` | **16 / 16**（库 sha 不变） |
+| 数字 `verify-numbers` | **4 / 4** |
+| 设计 `verify-design` | **13 / 13** |
+| **合计** | **179 项 0 失败** |
+
 ---
 
 ## [0.5.1] - 2026-11-29

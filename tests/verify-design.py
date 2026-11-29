@@ -76,7 +76,8 @@ def main():
 
     # ── ② --json 必须是纯 JSON（设计：2026-11-25「--json 只出数据，不打印格式文本」）──
     print("\n【② --json 是纯 JSON，没有混进文本】")
-    for cmd in (["project", "dsh", "--json"], ["dump", "--json"], ["people", "--json"],
+    # 2026-11-29：dump / people 已删（42 → 17 动作），换成 status。
+    for cmd in (["project", "dsh", "--json"], ["status", "--json"],
                 ["assets", "dsh", "--json"], ["expand", "备份", "--json"]):
         out, _ = run(*cmd)
         label = " ".join(cmd)

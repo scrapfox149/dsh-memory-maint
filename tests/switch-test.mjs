@@ -66,6 +66,9 @@ const names = () => [...live.keys()].sort()
 const writeCfg = (obj) => writeFileSync(CFG, JSON.stringify(obj, null, 2) + '\n', 'utf8')
 // 2026-11-25：显式给全 6 个工具都开，不依赖生产 config.json 的内容
 // （mem_backup 从这版起**默认关闭**，不写 true 的话它会少注册一个）
+// 2026-11-29：42 → 17 动作精简后工具从 6 个减到 4 个
+// （mem_backup / mem_day / mem_maint / mem_query），数量断言统一用这个常量。
+const TOOL_COUNT = 4
 const baseCfg = { ...JSON.parse(original) }
 baseCfg.tools = { ...(baseCfg.tools || {}), mem_backup: true }
 const syncLog = join(stateDir, 'tool-sync.log')
@@ -73,7 +76,7 @@ const syncLines = () => (existsSync(syncLog) ? readFileSync(syncLog, 'utf8').tri
 
 console.log('=== ① apply() ===')
 apply(ctx)
-check('注册 6 个工具', live.size === 6, names().join(','))
+check('注册 ' + TOOL_COUNT + ' 个工具', live.size === TOOL_COUNT, names().join(','))
 
 console.log('\n=== ② 关掉 mem_maint ===')
 writeCfg({ ...baseCfg, tools: { ...(baseCfg.tools || {}), mem_maint: false } })
@@ -88,18 +91,19 @@ check('mem_maint 回来了', live.has('mem_maint'), '现在 ' + live.size + ' �
 console.log('\n=== ④ 写坏 JSON ===')
 writeFileSync(CFG, '{ 这不是 JSON', 'utf8')
 await sleep(1500)
-// 配置读不到 → 用内置默认 → mem_backup 默认关，所以是 5 个（不是 6）
-check('没崩（坏配置回落默认，mem_backup 默认关 → 5 个）', live.size === 5,
+// 配置读不到 → 用内置默认 → mem_backup 默认关，少一个
+check('没崩（坏配置回落默认，mem_backup 默认关 → ' + (TOOL_COUNT - 1) + ' 个）',
+      live.size === TOOL_COUNT - 1,
       '现在 ' + live.size + ' 个')
 
 console.log('\n=== ⑤ 删除 config.json ===')
 unlinkSync(CFG)
 await sleep(1500)
-check('没崩（删配置后回落默认 → 5 个）',
-      // 2026-11-26：这里**不能硬期望 5**。删掉隔离工作区的配置后，
+check('没崩（删配置后回落默认 → ' + (TOOL_COUNT - 1) + ' 或 ' + TOOL_COUNT + ' 个）',
+      // 2026-11-26：这里**不能硬期望固定值**。删掉隔离工作区的配置后，
       // `configPath()` 会回落到**插件根**那份 config.json（设计如此，注释里写着"兼容老用户"），
-      // 那份里 mem_backup 可能是 true → 6 个。本项只验「不崩、工具还在」。
-      live.size === 5 || live.size === 6,
+      // 那份里 mem_backup 可能是 true → 多一个。本项只验「不崩、工具还在」。
+      live.size === TOOL_COUNT - 1 || live.size === TOOL_COUNT,
       '现在 ' + live.size + ' 个')
 writeCfg(baseCfg)
 await sleep(1200)
@@ -131,12 +135,13 @@ check('PATH_RE 有负向后视', hasLookbehind, hasLookbehind ? '' : '没找到 
 console.log('\n=== ⑩ 不配 mem_backup 时它不注册（默认关）===')
 {
   const noBackup = { ...baseCfg }
-  noBackup.tools = { mem_check: true, mem_maint: true, mem_query: true,
-                     mem_alert: true, mem_status: true }   // 故意不写 mem_backup
+  // 2026-11-29：mem_check / mem_alert / mem_status 三个工具已不存在，
+  // 现在只有 mem_day / mem_maint / mem_query（+ mem_backup）。
+  noBackup.tools = { mem_day: true, mem_maint: true, mem_query: true }   // 故意不写 mem_backup
   writeCfg(noBackup)
   await sleep(1500)
   check('mem_backup 默认不注册', !live.has('mem_backup'), '现在 ' + live.size + ' 个')
-  check('其他 5 个仍在', live.size === 5, '现在 ' + live.size + ' 个')
+  check('其他 ' + (TOOL_COUNT - 1) + ' 个仍在', live.size === TOOL_COUNT - 1, '现在 ' + live.size + ' 个')
   writeCfg(baseCfg)
   // 2026-11-26：1.5 秒不够——轮询 1 秒 + 落盘，实测会卡在"刚写完还没轮询到"那一刻。
   // 日志里能看到 +1 -0 → 6 个，说明功能是对的，是这里的等待太短。

@@ -1,12 +1,14 @@
 # -*- coding: utf-8 -*-
 """新功能的边界测试（这些不在 test-full.py 的 15 组里）。
 
-覆盖：
+覆盖（2026-11-29 按 17 动作现状对齐）：
 ① agent_name() 的空/超长/环境变量覆盖
 ② backup.targets 的 0 / 1 / N
-③ audit --all 能不能真的看全
-④ mem.py 的 args 转发（clear 必须带 --clear-errors --yes）
-⑤ help 里必须有「可以改的」段
+③ quality 的分类摘要（原 audit --all，动作已并入 quality）
+④ mem.py 的 args 转发（status --diag --out 必须真的写文件）
+⑤ list 的分组索引（原 help，help 已删）
+⑥ project 的子类过滤与 --json
+⑦ assets / status 的 --json（原 people / dump，动作已删）
 """
 import json
 import os
@@ -119,39 +121,38 @@ def main():
         open(cfg_path, "w", encoding="utf-8", newline="\n").write(orig)
     check("config.json 已还原", open(cfg_path, encoding="utf-8").read() == orig)
 
-    # ── ③ audit --all ────────────────────────────────────────────
-    print("\n【③ audit --all】")
+    # ── ③ quality 的分类摘要（原 audit --all）────────────────────
+    # 2026-11-29：audit 动作已并入 quality；--summary 由 memory-audit.py 提供。
+    print("\n【③ quality 分类摘要】")
     if not HAS_DB:
-        skip("audit --all（三小项）", "没有记忆库，CI 环境")
+        skip("quality 分类摘要（三小项）", "没有记忆库，CI 环境")
     else:
-        r1 = run(["audit"])
-        r2 = run(["audit", "--all"])
-        n1 = len(r1.stdout.splitlines())
-        n2 = len(r2.stdout.splitlines())
-        check("--all 比默认长", n2 > n1, "%d 行 → %d 行" % (n1, n2))
-        check("--all 含「建议修」总数", "建议修（" in r2.stdout)
-        check("默认版有截断提示", "还有" in r1.stdout or n1 == n2)
+        r = run(["quality", "--summary"])
+        check("--summary 含「建议修」总数", "建议修" in r.stdout)
+        check("--summary 含分类计数",
+              ("关键词偏少" in r.stdout) or ("正文偏长" in r.stdout))
+        check("quality 有「结论：」行", "结论：" in r.stdout)
 
-    # ── ④ mem.py 的 args 转发（clear 必须带 --clear-errors）──────
-    print("\n【④ args 转发】")
-    logd = os.path.join(tmpd, "state")
-    os.makedirs(logd, exist_ok=True)
-    errf = os.path.join(logd, "errors.jsonl")
-    with open(errf, "w", encoding="utf-8") as f:
-        for i in ("A", "B"):
-            f.write(json.dumps({"kind": "exception", "script": "t.py",
-                                "error": "假告警 " + i, "time": 1}, ensure_ascii=False) + "\n")
-    before = sum(1 for _ in open(errf, encoding="utf-8"))
-    r = run(["clear"], {"DSH_MEMORY_LOG_DIR": logd})
-    after = sum(1 for _ in open(errf, encoding="utf-8")) if os.path.exists(errf) else 0
-    check("clear 真的清空了（args 传到了）", before == 2 and after == 0,
-          "%d 行 → %d 行" % (before, after))
+    # ── ④ mem.py 的 args 转发（status --diag --out）───────────────
+    # 2026-11-29：原来的 clear 动作已删。改成 status --diag --out：
+    # 只有参数真的从 mem.py 传到子脚本，指定路径才会有文件。
+    print("\n【④ args 转发（status --diag --out）】")
+    if not HAS_DB:
+        skip("status --diag --out（两小项）", "没有记忆库，CI 环境")
+    else:
+        diag = os.path.join(tmpd, "diag.txt")
+        r = run(["status", "--diag", "--out", diag])
+        size = os.path.getsize(diag) if os.path.exists(diag) else -1
+        check("--out 写到了指定文件", size > 0, "rc=%d 大小=%s" % (r.returncode, size))
+        check("诊断包不是空壳", size > 500, "大小=%s" % size)
 
-    # ── ⑤ help 里要有「可以改的」段 ─────────────────────────────
-    print("\n【⑤ help 的可配置摘要】")
-    r = run(["help"])
-    check("help 含「可以改的」", "可以改的" in r.stdout)
-    check("help 含 CONFIG.md 指引", "CONFIG.md" in r.stdout)
+    # ── ⑤ list 的分组索引（原 help）──────────────────────────────
+    # 2026-11-29：help 动作已删，统一入口改成 mem.py list。
+    print("\n【⑤ list 的分组索引】")
+    r = run(["list"])
+    check("list 有四个分组标题",
+          all(g in r.stdout for g in ("【backup】", "【day】", "【maint】", "【query】")))
+    check("list 给出动作入口", "mem.py" in r.stdout)
 
     # ── ⑥ project 的子类过滤（#13）与 --json（#12）──────────────
     print("\n【⑥ project --decisions / --quotes / --json】")
@@ -185,19 +186,23 @@ def main():
         except Exception as e:
             check("--json --todo 组合只出 todo", False, str(e)[:60])
 
-    # ── ⑦ people / dump 的 --json（#12）──────────────────────────
-    print("\n【⑦ people --json / dump --json】")
+    # ── ⑦ assets / status 的 --json（原 people / dump）────────────
+    # 2026-11-29：people 已删（统计并入 quality / recall），dump 改名 export。
+    # --json 能力本身还在，改用 assets / status 验。
+    print("\n【⑦ assets --json / status --json】")
     if not HAS_DB:
-        skip("people --json", "CI 无 memory.db")
-        skip("dump --json", "CI 无 memory.db")
+        skip("assets --json", "CI 无 memory.db")
+        skip("status --json", "CI 无 memory.db")
     else:
-        for cmd, key in (("people", "counts"), ("dump", "tiers")):
-            r = run([cmd, "--json"])
+        for args, key in ((["assets", "dsh", "--json"], "project"),
+                          (["status", "--json"], "ok")):
+            r = run(args)
             try:
                 d = json.loads(r.stdout)
-                check("%s --json 可解析（含 %s）" % (cmd, key), key in d)
+                check("%s --json 可解析（含 %s）" % (args[0], key),
+                      isinstance(d, dict) and key in d)
             except Exception as e:
-                check("%s --json 可解析（含 %s）" % (cmd, key), False, str(e)[:60])
+                check("%s --json 可解析（含 %s）" % (args[0], key), False, str(e)[:60])
 
     # ── 汇总 ────────────────────────────────────────────────────
     total = len(passed) + len(failed)

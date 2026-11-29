@@ -147,8 +147,11 @@ def print_missing_db_help(err_text):
     path = ""
     for line in err_text.splitlines():
         if "记忆库不存在" in line:
-            path = line.split("：", 1)[-1] if "：" in line else line.split(":", 1)[-1]
-            path = path.strip()
+            # 2026-11-29（#20 后续）：异常文本是「记忆库不存在: <路径> —— 本插件不负责…」，
+            # 半角冒号 + 「——」分隔。按冒号切会连后面的建议一起吞掉，
+            # 实测显示成「找的是：mem.py list / start / file / status」（路径丢了）。
+            rest = line.split("记忆库不存在", 1)[1].lstrip("：:").strip()
+            path = rest.split("——", 1)[0].split("—", 1)[0].strip()
             break
 
     print("  ✗ 这个动作需要记忆库，但没找到。")
