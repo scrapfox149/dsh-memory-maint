@@ -1,19 +1,21 @@
-# 个人配置（含本机路径 / 项目名 / AI 名字）——不进仓库
+# personal config (local paths / project names / agent name) - never commit
 config.json
 
-# 运行产物
+# runtime artifacts
 .local/
+state/
 *.tmp
+*.log
 *.bak
 *.bak-*
+
+# python cache
 __pycache__/
 *.pyc
 
-# 编辑器
-.vscode/
-.idea/
-# 安装包（Release 上挂资产就够了，不进 git）
+# package artifacts (Release assets are enough)
 *.tgz
 
-# 运行状态（日志 / 状态文件）
-state/
+# editors
+.vscode/
+.idea/
