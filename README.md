@@ -238,22 +238,39 @@ py-core/              基础层
 
 **前置**：先装 [`meow-memory`](https://github.com/Phant0Meow/dsh-meow-memory)——本插件维护的是它的库。
 
-### 0. 拿到包
+### 推荐：用宿主自带的「添加插件」
 
-**从 [Release](https://github.com/scrapfox149/dsh-memory-maint/releases) 下 `dsh-memory-maint-<版本>.tgz`** ——
-那是一个标准 npm 包，64 个文件 / 约 150 KB，**解压即用**。
+**不用命令行，也不用手改任何文件。**
+
+1. DSH 里打开「插件」页 → 点「**添加插件**」→ 选「**安装已有的**」
+2. 填下面任一形式：
+   - **本地 `.tgz` 路径** —— 从 [Release](https://github.com/scrapfox149/dsh-memory-maint/releases) 下的那个文件
+   - `github:scrapfox149/dsh-memory-maint`
+   - 仓库地址 `https://github.com/scrapfox149/dsh-memory-maint`
+3. **重启宿主**
+
+**为什么这样最省事**：宿主自带 `@deepseek-ai/dsh-plugin-manager`，
+它会读包里的 `dsh.bundle` 字段，**自动把包名写进 `dsh.profile.bundles`**。
+
+**手改 `package.json` 容易漏** —— 漏了就是 `unbundled`：装了但没装配，
+**日志里连一行记录都没有**，看起来像插件根本没加载。
+
+---
+
+### 兜底：手动装（离线 / 老版本宿主 / 要脚本化）
+
+**只在管理页用不了的时候才走这条。**
+
+**① 把包装进去**
 
 | 你的环境 | 怎么装 |
 |---|---|
-| **有 pnpm / npm** | `pnpm add <路径>/dsh-memory-maint-0.5.0.tgz`（或 `npm install`） |
-| **没有包管理器** | 解压 → `package/` 里的内容整个放进 `~/.dsh/profiles/desktop/node_modules/dsh-memory-maint/` |
-| **想跟源码** | `git clone` 后同上，或走宿主市场装 |
+| 有 pnpm / npm | `pnpm add <路径>/dsh-memory-maint-0.5.1.tgz` |
+| 没有包管理器 | 解压 → `package/` 里整个放进 `~/.dsh/profiles/desktop/node_modules/dsh-memory-maint/` |
 
-**包里不含你的 `config.json`**（只有 `config.example.json`）——**升级不会覆盖你的配置**。
+**包不含你的 `config.json`**（只有 `config.example.json`）—— 升级不会覆盖你的配置。
 
-### 1. 登记到 profile
-
-编辑 `~/.dsh/profiles/desktop/package.json`，两处都要加：
+**② 改 profile 的 `package.json`**（`~/.dsh/profiles/desktop/package.json`）
 
 ```json
 {
@@ -262,16 +279,31 @@ py-core/              基础层
   },
   "dsh": {
     "profile": {
-      "bundles": ["dsh-memory-maint"]
+      "bundles": ["@deepseek-ai/dsh-base", "...其它", "dsh-memory-maint"]
     }
   }
 }
 ```
 
-> ⚠️ **必须用 `file:` 协议**。写成版本号（如 `"0.2.0"`）会被当成 registry 包，pnpm 去 npm 上找、
-> 找不到，**整个 `pnpm install` 失败**——而且症状看起来像"新插件有问题"，实际是这条埋的雷。
+三条注意：
 
-### 2. 让改动生效
+> ⚠️ **`bundles` 是有序数组，不要打乱顺序**（`@deepseek-ai/dsh-base` 必须在第一个）。
+> 缺失时**只追加到末尾**。
+
+> ⚠️ **必须用 `file:` 协议**。写版本号（如 `"0.2.0"`）会被当成 registry 包，
+> pnpm 去 npm 上找、找不到，**整个 `pnpm install` 失败** —— 而且症状看起来像"新插件有问题"，
+> 实际是这条埋的雷。
+
+> ⚠️ **别把 `file:` 指回 `node_modules` 内部**。`node_modules` 是 pnpm 的托管目录，
+> 后续装删其它插件时可能被清掉。更稳的是在 profile 下建 `local-plugins/dsh-memory-maint/`
+> 存解压包，写 `"file:./local-plugins/dsh-memory-maint"`。
+
+> ⚠️ **宿主跑着 `dshm`（插件管理器）时会 2 分钟内重写 `bundles`**（按 `userDisabled` 状态）。
+> 手改完如果没生效，用插件管理器启用一次，别反复手改。
+
+---
+
+### 装完之后：让改动生效
 
 | 改了什么 | 怎么生效 |
 |---|---|
@@ -279,7 +311,7 @@ py-core/              基础层
 | `lib/index.js` | **必须重启宿主**（desktop 版只能人工重启） |
 | `package.json`（版本号 / exports / dsh 字段） | **必须重启宿主** |
 
-### 3. 验证
+### 验证装好了没有
 
 调 `mem_day status`，应该看到：
 
