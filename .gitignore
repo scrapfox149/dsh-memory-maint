@@ -12,3 +12,8 @@ __pycache__/
 # 编辑器
 .vscode/
 .idea/
+# 安装包（Release 上挂资产就够了，不进 git）
+*.tgz
+
+# 运行状态（日志 / 状态文件）
+state/
