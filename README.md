@@ -121,6 +121,31 @@ paths.*          本机设施路径（没配就跳过）
 
 **一句话**：本体管「记忆怎么活」，本插件管「记忆健不健康」。
 
+### 关于七层结构（血统说明）
+
+**七层 `soul / user / project / fact / lesson / topic / rules` 及其全部列，是 `meow-memory`
+原版自带的 schema —— 本插件没有改动过任何表结构，一次都没有。**
+
+（核实方式：本地 `meow-memory/lib/index.js` 的 `SCHEMAS` 里就定义了这七张表；
+那些看起来像扩展的列 `project` / `subcategory` / `corrected` / `goal` /
+`editHistory_infoFrom` 全在里面；同一文件的 `ALTER TABLE ... ADD COLUMN` 是它自己升级时跑的。
+本仓库里搜 `ALTER TABLE` / `ADD COLUMN`，各 0 处。）
+
+**本插件原创的是「怎么用它」**：
+
+| 我们加的 | 在哪 |
+|---|---|
+| **分层使用规则**（11 条：选层、字数上限、关键词数量、原话必须保留措辞……） | `docs/memory-writing-rules.md` |
+| **治理层**（写作质量审计 / 信号词 / 引用校验 / 冲突查重 / 长期未访问 / 归档闭环） | `mem_maint` 的 5 个动作 |
+| **开工仪式与资产盘点** | `mem_day` 的 `start` / `assets` |
+| **自包含救生圈**（不依赖插件和宿主，也能导出与重建） | `mem_backup` |
+| **检索增强**（`why` 为什么命中 / `expand` 关联展开 / `recall` 时间回溯 / `file` 文件式检索） | `mem_query` |
+
+**对外表述建议**：
+> 兼容 `meow-memory` 的七层 SQLite 结构，在其上扩展了自研的写作规则、治理体系与检索协议。
+
+**这样写不是谦虚，是别把上游的能力算成自己的。**
+
 **「查」这一类**是 `mem_query` 的 6 个：`project`（项目全景）/ `expand`（1 跳关联）/ `recall`（时间回溯）/ `file`（**文件式检索**）/ `assets`（项目资产）/ `why`（为什么命中）/ `dump`（导出）/ `people`（人物）/ `assets`（项目资产）/ **`why`（为什么命中）** / **`project`（项目全景）** / **`hotfiles`（哪些文件改得最勤）**。
 
 忘了动作名就跑 `mem.py list`——按组列出全部 17 个动作。
