@@ -169,7 +169,19 @@ def main():
         return 0 if not problems else 1
 
     print("=== dsh-memory-maint 自检 ===\n")
-    print("模块 %d 个 / 脚本 %d 个" % (len(mods), total_scripts))
+    # 2026-11-29（#29）：说清口径 —— 磁盘上还有 modules/observe/ 下几个
+    # 没有 module.json、但被别处引用的共享脚本（它们不算「模块的脚本」）
+    shared = 0
+    obs = os.path.join(MODULES, "observe")
+    if os.path.isdir(obs):
+        for _layer in os.listdir(obs):
+            _pd = os.path.join(obs, _layer, "py")
+            if os.path.isdir(_pd):
+                if not os.path.exists(os.path.join(obs, _layer, "module.json")):
+                    shared += len([f for f in os.listdir(_pd) if f.endswith(".py")])
+    print("模块 %d 个 / 脚本 %d 个%s" % (
+        len(mods), total_scripts,
+        ("（另有 %d 个共享脚本，共 %d 个 .py）" % (shared, total_scripts + shared)) if shared else ""))
     for m in mods:
         flag = "✅" if (m["manifest_ok"] and not m["bad"]) else "❌"
         print("  %s %-8s %-8s %-12s 命令 %d / 脚本 %d%s"
