@@ -7,6 +7,79 @@
 
 ---
 
+## [0.5.1] - 2026-11-29
+
+> 补丁版。**0.5.0 带三个安全缺陷**，这个版本全部修掉。
+> 起因：0.5.0 发出去之后逐条审，发现「能被任意网页写任意文件」这类问题，不该留在线上。
+
+### 安全（三个，都是 0.5.0 引入的）
+
+- **CORS 从 `*` 收紧成窄白名单**
+  - 原来 `Access-Control-Allow-Origin: *` + checklist 允许任意绝对路径 + 自动建目录
+    = **打开任意恶意网页就能往本机任意位置写文件**
+  - 修的过程中又错了两版：第一版白名单把宿主的 `dsh-app://app` 挡了；
+    第二版只拦 `http(s)` 远程，**放行 `Origin: null`**（sandboxed iframe 打进来就是这个）
+  - 现在只放行：本机 `http(s)://(127.0.0.1|localhost|[::1])(:端口)?` 和 `(dsh-)?app://`
+  - 不带 Origin 头的（CLI / Python 脚本）照常放行
+- **`config.json` 坏了不再被 `{}` 覆写**
+  - 原来读配置遇到坏 JSON 返回 `{}`，写函数复用它 → 手改漏一个逗号，整份配置被清空
+  - 现在 `readConfigStrict()` 区分「文件不存在（ENOENT）」和「读不了（拒绝写）」
+- **自定义清单路径限 `.md` / `.txt`**
+  - 原来允许任意绝对路径写任意后缀 → 配一个启动目录的 `.cmd` 就是任意代码执行
+
+### 救生圈加固
+
+- **`memory-export.py` 四道闸**：库不存在 / 不是 SQLite / 缺表 / **全空** → 任一情况不写任何文件
+  （原来任一层读失败就跳过，最后拿空数据覆盖好备份）
+- **`memory-restore.py` 活库保护改成三层判定**：`samefile` → 父目录 samefile + 同名 → `realpath`
+  （原来字符串比路径，Windows 小写盘符能绕过 → 直接删活库）
+- `memory-all.json` 保留**全部列**（原来按硬编码列过滤，上游加新列会静默丢）
+
+### 修复
+
+- `paths.py` 的 `export_dir` 补读 `DSH_MEMORY_EXPORT_DIR`（原来只认旧名）
+- `memory-start.py` / `memory-assets.py` 的配置读取改「工作区优先、插件根兜底」
+  （原来只读插件根 → 设置页改了不生效）
+- `memory-status.py` 补捕 `RuntimeError`，并把 `db["error"]` 纳入问题列表
+  （原来坏库会报「一切正常」）
+- `mem_db.py`：`__main__` 移到末尾、`Path.as_uri()`、**修 import 顺序**
+  （原来直接 `python py-core/mem_db.py` 跑自检会 `ModuleNotFoundError: paths`）
+- `memory-archive.py` 入参 ID 去重；`--json` 不再混人话
+- `memory-daily.py`：audit 崩溃时兜底从 `999` 改成 `-1` + 明确报错
+- `client.js`：气泡加透明垫片（鼠标从问号移到气泡不再闪退）
+
+### 变更
+
+- **`status` 从 `mem_backup` 搬到 `mem_day`**
+  原来挂在默认关闭的组下 → **新用户看不见**。现在 `day` 4 个 / `backup` 2 个，总数仍 17
+- **`status` 新增 `--diag` / `--diag --json` / `--diag --out`**（吸收原 `memory-diag.py`）
+  - 倒金字塔：前 10 行置顶结论头
+  - `--json` 用 8 个英文稳定键
+  - 补：8 个 `DSH_MEMORY_*` 环境变量快照、`-wal`/`-shm` 大小、双配置分裂检测、
+    HTTP 探活（300ms）、备份文件检查
+  - 脱敏修 4 个漏口（`C:/` 不认 / 双反斜杠切空串 / `keyword` 被 `key` 误杀 / `_comment` 噪音）
+- **设置页 `assets` 段可以新增项目了**（原来只能改已有键）
+- **端口固定 19527**，去掉 `DSH_MEMORY_CONFIG_PORT`
+  - 前端是 classic script，拿不到后端配置 → 那个环境变量只能改一半，改了设置页就断
+- **8 个无人引用的脚本移到 `archive/retired-2026-11-29/`**
+
+### 文档
+
+- README 加「七层结构血统说明」：七层表名列名全部来自 `meow-memory`，本插件**没有改动过 schema**；
+  原创的是写作规则、治理体系与检索协议
+- `backup status` 说清脚本计数口径（模块 40 + 共享 2 = 42）
+
+### 验证
+
+- 177 项测试 / 13 个脚本（安全与救生加固阶段）
+- 四道高危撞墙：防清空配置 15 / 防小写盘符 17 / 防坏库误报 12 / 防归档重入 6
+- CORS 窄白名单：21 项（`Origin: null` / `chrome-extension://` / `file://` / 远程 / 局域网 全部 403）
+- `test-http-endpoints.py` 23/23（含「生产 config.json 测试前后 SHA-256 一致」）
+- `restore --verify` 810 条校验通过
+- 真机：设置页能正常读写（用户实测）
+
+---
+
 ## [0.5.0] - 2026-11-28
 
 > 2026-11-28 23:52 发版（commit `61dd385`，tag `v0.5.0`）。
