@@ -128,8 +128,11 @@ def _same_path(a, b):
 
     # 第 2 层：同一个目录、同样的文件名 → 同一个文件（目标还没建时走这条）
     try:
-        a2 = _strip_ext_prefix(os.path.abspath(a))
-        b2 = _strip_ext_prefix(os.path.abspath(b))
+        # 2026-11-29 修：原来是 _strip_ext_prefix(os.path.abspath(x)) ——
+        # abspath 先跑，对带 \\?\ 前缀的路径不会折叠其中的 .. 或 /。
+        # 正确顺序是「先剥前缀，再 abspath」。
+        a2 = os.path.abspath(_strip_ext_prefix(a))
+        b2 = os.path.abspath(_strip_ext_prefix(b))
         da, db = os.path.dirname(a2), os.path.dirname(b2)
         if os.path.basename(a2).lower() == os.path.basename(b2).lower():
             if os.path.samefile(da, db):
