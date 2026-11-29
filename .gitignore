@@ -1,28 +1,14 @@
-﻿# 运行时状态（日志、错误记录）不进版本库，但留在磁盘
-state/
-# Python 缓存
+# 个人配置（含本机路径 / 项目名 / AI 名字）——不进仓库
+config.json
+
+# 运行产物
+.local/
+*.tmp
+*.bak
+*.bak-*
 __pycache__/
 *.pyc
-*.pyo
-# 测试临时库
-*.db
-*.db-shm
-*.db-wal
+
 # 编辑器
 .vscode/
 .idea/
-
-# 临时目录（造库、快照、提交信息草稿等）
-tmp/
-
-# 运行时日志（不该进版本）
-errors.jsonl
-
-# 运行产物（日志、标记文件）统一收在这里，别散在根目录
-.local/
-
-# npm pack 的交付包（放成果目录，不进仓库）
-*.tgz
-
-# 测试报告是内部看的，不进仓库
-docs/test-report-*.md
