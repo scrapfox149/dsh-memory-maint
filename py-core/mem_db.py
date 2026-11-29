@@ -59,6 +59,29 @@ KNOWN = {
 }
 
 
+class MemoryDbMissing(RuntimeError):
+    """记忆库文件不存在。
+
+    单独一个类，是为了让上层能**精确识别**这种情况：
+    其他 RuntimeError（坏库、路径是目录）不该触发"去装 meow-memory"的提示。
+
+    **异常文本自带"怎么办"** —— 因为 `quality` / `integrity` / `daily` 这些
+    组合动作会自己捕获子进程错误再合并输出，纯靠 `mem.py` 的转发层改写
+    到不了它们那一层（2026-11-29 实测）。
+    """
+
+    def __init__(self, path):
+        self.path = path
+        # 2026-11-29（#20）：**必须写成一行**。
+        # `memory-quality.py` 取 stderr 的最后一行来展示，多行异常会只剩尾巴
+        # （实测显示成「✗ 子脚本报错（退出码 1）：  → 没装它也能用...」，看不出发生了什么）。
+        # 一行写完，任何截取方式都能看到"缺什么 + 怎么办"。
+        super().__init__(
+            "记忆库不存在: %s —— 本插件不负责写记忆（那是 meow-memory 的事）；"
+            "装了它但还没建库就跟它对话一次；库在别处就设 DSH_MEMORY_DB；"
+            "没装它也仍然能用：mem.py list / start / file / status" % path)
+
+
 def connect(db=None):
     """只读连接。db 为 None 时用活库。
 
@@ -68,7 +91,13 @@ def connect(db=None):
     """
     path = db or DB
     if not os.path.exists(path):
-        raise FileNotFoundError("记忆库不存在: %s" % path)
+        # 2026-11-29（#20 方案 A）：**不再抛裸 FileNotFoundError**。
+        # 原来用户只看到一行 `FileNotFoundError: 记忆库不存在: <路径>`，
+        # 不知道"为什么需要库""该怎么办""哪些命令还能用"。
+        #
+        # 这里只负责把"缺哪个文件"带出去，给建议由 mem.py 做
+        # （只有它知道命令表，能列出"仍可用的动作"）。
+        raise MemoryDbMissing(path)
     # 2026-11-26：**路径是目录**时 sqlite 只抛 `unable to open database file`（技术错误，
     # 用户看不懂）。DSH_MEMORY_DB 填错是很容易发生的，给一句人话。
     if os.path.isdir(path):

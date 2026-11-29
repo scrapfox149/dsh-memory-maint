@@ -40,6 +40,35 @@ PARTS = [
 ]
 
 
+def audit_kind_counts():
+    """跑一次 `audit --summary`，拿「建议修」的分类计数。
+
+    2026-11-29（#28）：原来这里写死「建议多为「偏长」」——**是猜的**。
+    实测 258 条里 208 是「关键词偏少」、39 才是「正文偏长」。
+    多花不到 1 秒，比瞎猜强。
+    """
+    kinds = {}
+    try:
+        r = subprocess.run([PY, os.path.join(_ro, "modules/feature/check/py/memory-audit.py"),
+                            "--summary"],
+                           capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=120)
+        for line in (r.stdout or "").splitlines():
+            m = re.match(r"分类:(.+?)=(\d+)", line.strip())
+            if m:
+                kinds[m.group(1)] = int(m.group(2))
+    except Exception:
+        pass
+    return kinds
+
+
+# 2026-11-29（#20）：记忆库不存在时**不要把异常塞进 80 字的格子**——
+# 153 字被截成「记忆库不存在: C:\Users\...\n」；用户只看到半条路径。
+# 改成一句说清性质的话：缺什么、责任在谁、去哪补。
+MEMORY_DB_MISSING_HINT = ("需要记忆库但没找到（本插件只管体检，写记忆是 meow-memory 的事）；"
+                          "没装它也能用 list / start / file")
+
+
 def run(rel):
     path = os.path.join(_ro, rel)
     if not os.path.exists(path):
@@ -58,6 +87,10 @@ def run(rel):
     # → 后面 grab() 抓不到数字得到 "?" → 落进 else 分支写「写法无必须修项」。
     # **库损坏了还报"全绿"**，比崩溃危险得多。
     if err_like(out):
+        # 记忆库不存在是最常见的情况（没装 meow-memory）——单独识别，
+        # 不走"取最后一行再截 100 字"的路（会只剩半条路径）。
+        if "记忆库不存在" in out:
+            return out, MEMORY_DB_MISSING_HINT
         tail = [l for l in out.strip().splitlines() if l.strip()]
         return out, ("子脚本报错（退出码 %d）：%s"
                      % (r.returncode, tail[-1][:100] if tail else "无输出"))
@@ -111,15 +144,19 @@ def main():
         must = grab(out, r"必须修（(\d+)）", "?")
         minor = grab(out, r"建议修（(\d+)）", "?")
         if must not in ("0", "?"):
-            todo.append("audit 必须修 %s 条（跑 mem.py check audit 看明细）" % must)
+            todo.append("audit 必须修 %s 条（跑 mem.py maint quality --verbose 看明细）" % must)
         else:
             okays.append("写法无必须修项")
-        print("  写法     必须修 %s / 建议修 %s（建议多为「偏长」，不影响检索）" % (must, minor))
+        _kinds = audit_kind_counts()
+        _soft = " / ".join("%s %d 条" % (k, v) for k, v in _kinds.items()
+                           if k in ("关键词偏少", "正文偏长"))
+        _tail = "（%s，不影响检索）" % _soft if _soft else "（不影响检索）"
+        print("  写法     必须修 %s / 建议修 %s%s" % (must, minor, _tail))
 
     # signal：importance 越级（候选，需人工复核）
     out, err = results["signal"]
     if err:
-        print("  signal  ✗ %s" % err[:80])
+        print("  signal   ✗ %s" % err[:80])
         broken.append("signal")
     else:
         n = grab(out, r"共\s*(\d+)\s*条", "?")
@@ -130,7 +167,7 @@ def main():
     # source：提到他人却没标来源
     out, err = results["source"]
     if err:
-        print("  source  ✗ %s" % err[:80])
+        print("  source   ✗ %s" % err[:80])
         broken.append("source")
     else:
         # 它的输出是「提及他人但没有来源标记: 7 条」，不是「共 N 条」（2026-11-24 踩到）

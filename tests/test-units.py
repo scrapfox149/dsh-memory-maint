@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """单元测试：decay / text 两个纯函数模块。
 
 为什么单独有它（2026-11-24）：`test-mem-plugin.py` 的 30 项冒烟只验「跑得动」，

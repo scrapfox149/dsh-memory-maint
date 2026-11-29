@@ -9,6 +9,7 @@
 设计：只读；任一项失败继续；`--verbose` 展开明细；`--quiet` 只列该做的。
 """
 import os
+import re
 import subprocess
 import sys
 
@@ -82,15 +83,45 @@ def main():
         todo.append((2, "⏰ 今天到期约定 %d 条" % n_due,
                      "→ 跑 `mem.py daily promises` 看详情", out))
 
-    # ---- 2. 写作规则：只有「必须修」算该做 ----
+    # ---- 2. 写作规则 ----
+    # 2026-11-29（#28）：原来这里写死「都是偏长这类，不影响检索」——**是猜的，不是算的**。
+    # 实测 258 条里主体是「关键词只有 5-7 个」，偏长只占一小部分。
+    # 现在调 --summary 拿真实分类；并且**把真正该看的单独挑出来当"该做的"**：
+    #   关键词为空 / 含项目名 → 会污染检索（任何对话都命中 / 项目名当关键词等于没写）
+    #   关键词偏少 / 正文偏长 → 不影响检索，只是"能更好"
     ok, out = run("modules/feature/check/py/memory-audit.py")
     n_must = grep_int(out, r"必须修（(\d+)）", 999)
     n_minor = grep_int(out, r"建议修（(\d+)）", 0)
     if n_must:
         todo.append((3, "📝 必须修 %d 条写作问题" % n_must,
                      "→ 跑 `mem.py maint quality` 看明细", out))
+
+    # 拿分类计数（不带明细，几百行明细不该塞进 daily）
+    ok2, sumout = run("modules/feature/check/py/memory-audit.py", ["--summary"])
+    kinds = {}
+    for line in (sumout or "").splitlines():
+        m = re.match(r"分类:(.+?)=(\d+)", line.strip())
+        if m:
+            kinds[m.group(1)] = int(m.group(2))
+
+    # 真正会污染检索的两类，从"不用管"升级成"该做"
+    bad = {k: v for k, v in kinds.items() if k in ("关键词为空", "关键词含项目名", "关键词太泛")}
+    if bad:
+        detail = " + ".join("%s %d 条" % (k, v) for k, v in bad.items())
+        todo.append((2, "📝 %s写作问题（会污染检索）" % detail,
+                     "→ 跑 `mem.py maint quality` 看是哪几条", sumout))
+
     if n_minor:
-        ignore.append(("audit 建议修 %d 条" % n_minor, "都是「偏长」这类，不影响检索"))
+        # 不用管的那部分：写清"是什么"和"为什么不影响"
+        soft = {k: v for k, v in kinds.items()
+                if k in ("关键词偏少", "正文偏长")}
+        if soft:
+            desc = " / ".join("%s %d 条" % (k, v) for k, v in soft.items())
+            why = "只是「能写得更好」，检索时不会误命中"
+        else:
+            desc = "audit 建议修 %d 条" % n_minor
+            why = "不影响检索"
+        ignore.append(("audit 建议修 %d 条（%s）" % (n_minor, desc), why))
 
     # ---- 3. 文件引用：真问题 ----
     ok, out = run("modules/feature/check/py/check-memory-refs.py")
@@ -169,7 +200,15 @@ def main():
         print("结论：✅ 没事要做")
 
     if ignore:
+        # 2026-11-29（#28）：原来这里**完全不解释**（11-24 精简时连 why 一起删了）。
+        # 用户看到「audit 建议修 258 条」只会想「那我要不要修？」。
+        # 现在：标题里说清**是什么**（关键词偏少 208 / 正文偏长 39），
+        #       后面跟一句**为什么不影响** + **想改怎么改**。
         print("不用管的：%s" % " / ".join(t for t, _ in ignore))
+        whys = list(dict.fromkeys(w for _, w in ignore if w))
+        if whys:
+            print("         （%s）" % "；".join(whys))
+        print("         （想改就跑 `mem.py maint quality`，不修也不影响检索）")
     if okay:
         print("正常：%s" % " · ".join(okay))
 

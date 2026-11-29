@@ -145,6 +145,30 @@ for t in TIERS:
         total += 1
         audit(t, iid, title, content, kws, imp, st)
 
+# 2026-11-29（#28）：`--summary` 只输出**分类计数**，不带明细。
+# 用途：daily 要告诉用户"这 258 条到底是什么"，而不是丢一个总数让他猜。
+if "--summary" in sys.argv:
+    def _kind(s):
+        """把一条建议归类。顺序重要——先匹配更具体的。"""
+        if "关键词为空" in s:
+            return "关键词为空"
+        if "含项目名" in s:
+            return "关键词含项目名"
+        if "关键词只有" in s or "关键词 %d 个" in s or re.search(r"关键词 \d+ 个", s):
+            return "关键词偏少"
+        if "偏长" in s:
+            return "正文偏长"
+        if "泛词" in s or "太通用" in s:
+            return "关键词太泛"
+        return "其它"
+    import collections
+    allkinds = collections.Counter(_kind(s) for s in serious) + \
+               collections.Counter(_kind(s) for s in minor)
+    print("必须修 %d / 建议修 %d" % (len(serious), len(minor)))
+    for k, v in allkinds.most_common():
+        print("分类:%s=%d" % (k, v))
+    sys.exit(0)
+
 print("=== 审计范围：%d 条 active+全部状态 ===" % total)
 print()
 print("=== 必须修（%d）===" % len(serious))

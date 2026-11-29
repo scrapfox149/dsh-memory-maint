@@ -119,15 +119,54 @@ def run(spec, extra=None):
         if out:
             print(out)
         if r.stderr and r.returncode != 0:
-            # 只打**最后一行**（错误原因通常在末尾），前面是调用栈——截断前 300 字
+            err_full = r.stderr or ""
+            # 2026-11-29（#20 方案 A）：**记忆库不存在**是最常见的情况（没装 meow-memory），
+            # 不打调用栈，改打一段能照着做的说明。
+            if "记忆库不存在" in err_full:
+                print_missing_db_help(err_full)
+                return r.returncode
+            # 其它错误：只打**最后一行**（错误原因通常在末尾），前面是调用栈——截断前 300 字
             # 会把 FileNotFoundError 那行切掉，用户只看到 `File "C:\..."`（2026-11-24 全量测试抓到）
-            err_lines = [l for l in (r.stderr or "").splitlines() if l.strip()]
+            err_lines = [l for l in err_full.splitlines() if l.strip()]
             tail = err_lines[-1] if err_lines else ""
             print("  [stderr] %s" % tail[:300])
         return r.returncode
     except Exception as e:
         print("  ✗ 执行失败 %s: %s" % (script, e))
         return 1
+
+
+def print_missing_db_help(err_text):
+    """记忆库不存在时的说明。**只有它知道动作表**，所以提示放在这里。
+
+    2026-11-29（#20 方案 A）。
+    研究结论（issue #20，37 个动作在完全无库的隔离工作区逐个跑）：
+      真不依赖活库 5 个：diag / list / help / start / file
+      读了空库（能跑但 0 条）9 个，其余 21 个报错。
+    """
+    path = ""
+    for line in err_text.splitlines():
+        if "记忆库不存在" in line:
+            path = line.split("：", 1)[-1] if "：" in line else line.split(":", 1)[-1]
+            path = path.strip()
+            break
+
+    print("  ✗ 这个动作需要记忆库，但没找到。")
+    if path:
+        print("    找的是：%s" % path)
+    print()
+    print("  本插件**不负责写记忆**（那是 meow-memory 的事），它维护的是 meow-memory 的库。")
+    print("  所以先确认：你的 DSH 装了 meow-memory 吗？")
+    print()
+    print("    · 没装 → 装上它之后，本插件的全部动作都能用")
+    print("    · 装了但这台机器还没建库 → 跟它对话一次，它会自己建")
+    print("    · 库在别的路径 → 设 `DSH_MEMORY_DB` 指过去，或在设置页改 `paths.memoryDb`")
+    print()
+    print("  没有库也能用的动作：")
+    print("    mem.py list          看全部动作")
+    print("    mem.py start         开工清单（不读库）")
+    print("    mem.py file <词>     查文档与导出副本（读 memory-export/，不读活库）")
+    print("    mem.py status 插件自检（--diag 出诊断包）")
 
 
 def show_list(groups, as_json=False):
