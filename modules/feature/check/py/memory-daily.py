@@ -145,7 +145,7 @@ def main():
         _ts = (json.loads(r.stdout).get("tool_sync") or {}) if r.stdout.strip() else {}
     except Exception:
         _ts = {}
-    if _ts.get("status") in ("stale", "other-copy"):
+    if _ts.get("status") == "stale":   # other-copy 是常态（开发目录 vs profile），不提示
         _hint = _ts.get("text", "宿主加载与磁盘不一致")
         todo.append((2, "🔁 %s" % _hint.lstrip("⚠ "),
                      "→ 重启宿主即可同步；跑 `mem.py status` 看精确 diff", None))

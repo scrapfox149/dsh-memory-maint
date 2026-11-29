@@ -302,12 +302,22 @@ def _plugin_meta():
 
 
 def _workspace_root():
+    # 2026-11-29（#22）：原来只试 `paths.workspace_root()`（从 __file__ 往上找）。
+    # **从 profile 副本跑时 __file__ 不在工作区里，永远找不到** —— 实测踩到。
+    # 现在：先按 __file__ 找；失败再按 cwd 找（从工作区跑 profile 那份时的常见情形）；
+    # 都失败才认环境变量。
     try:
         import paths
         return str(paths.workspace_root())
     except Exception:
-        env = os.environ.get("DSH_MEMORY_WORKSPACE")
-        return env if env else None
+        pass
+    try:
+        import paths
+        return str(paths.workspace_root(os.getcwd()))
+    except Exception:
+        pass
+    env = os.environ.get("DSH_MEMORY_WORKSPACE")
+    return env if env else None
 
 
 def _state_dir(ws):
@@ -515,14 +525,21 @@ def _check_tool_sync(ws):
                 "text": "· 尚无记录（上次的宿主已退出，那条记录已过期）",
                 "lines": [], "is_problem": False}
 
-    # 闸①：宿主加载的是另一份副本（开发目录 vs profile）
+    # 闸①：宿主加载的副本 vs 当前脚本所在
+    #
+    # 2026-11-29 实测修正：**工作区和 profile 本来就不是同一份** ——
+    #   工作区 tools/dsh-memory-maint  = 开发版（改这里）
+    #   profile/node_modules/...       = 运行版（宿主跑这个）
+    # 这是正常的工作方式，报成"⚠ 不一致"会让 status 永远红、daily 永远提示。
+    #
+    # 正确做法：
+    #   · 当前在**开发目录** → 动作对比**跳过**（比的是两份不同代码，没意义），只中性说明
+    #   · 当前就在**宿主加载的那份** → 正常比对（这时才可能真发现"改了没重启"）
     host_root = info.get("pluginRoot") or ""
     if host_root and not _same_file_path(host_root, ROOT):
         return {"status": "other-copy",
-                "text": ("⚠ 宿主加载的是另一份副本：%s" % host_root),
-                "lines": ["当前脚本在：%s" % ROOT,
-                          "→ 先把工作区代码同步到 profile，再重启宿主"],
-                "is_problem": True}
+                "text": "· 宿主跑的是 profile 副本，当前在开发目录（动作对比跳过）",
+                "lines": [], "is_problem": False}
 
     loaded = {}
     for t_ in (info.get("tools") or []):
