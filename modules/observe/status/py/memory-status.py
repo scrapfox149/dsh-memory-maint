@@ -66,7 +66,6 @@ ENV_KEYS = (
     "DSH_MEMORY_EXPORT",
     "DSH_MEMORY_EXPORT_DIR",
     "DSH_MEMORY_PYTHON",
-    "DSH_MEMORY_CONFIG_PORT",
     "PYTHONPATH",
 )
 
@@ -414,12 +413,10 @@ def _check_backup(ws, cfg_raw):
 
 
 def _check_http_server():
-    """本地配置 HTTP 服务探活：127.0.0.1:(DSH_MEMORY_CONFIG_PORT or 19527)，严格 300ms 超时。"""
-    raw_port = os.environ.get("DSH_MEMORY_CONFIG_PORT", "").strip()
-    try:
-        port = int(raw_port) if raw_port else 19527
-    except ValueError:
-        port = 19527
+    """本地配置 HTTP 服务探活：127.0.0.1:19527（固定），严格 300ms 超时。"""
+    # 2026-11-29（#25）：端口固定 19527 —— 和 lib/index.js 保持一致。
+    # 原来这里读环境变量，但前端写死 19527，两边一改一不改就永远对不上。
+    port = 19527
     host = "127.0.0.1"
     t0 = time.monotonic()
     conn = None
