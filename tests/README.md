@@ -2,7 +2,7 @@
 
 > **这些是插件的测试，不是插件本体。** 安装时不会带上它们（`package.json` 的 `files` 不含 `tests/`）。
 
-## 四个脚本
+## 五个脚本
 
 | 脚本 | 管什么 | 什么时候跑 |
 |---|---|---|
@@ -23,8 +23,8 @@ python test-full.py
 node test-client-render.mjs                  # 设置页渲染冒烟（要 node ≥ 18）
 ```
 
-**三个脚本都从自己所在目录往上找插件根**（含 `py-core` 的那层），
-所以放在根目录或 `tests/` 都能跑。
+**Python 那几个脚本都从自己所在目录往上找插件根**（含 `py-core` 的那层），
+所以放在根目录或 `tests/` 都能跑；`test-client-render.mjs` 按脚本自身定位 `../lib/client.js`，任何 cwd 都行。
 
 ## 全量测试覆盖什么（15 组）
 
