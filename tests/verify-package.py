@@ -120,7 +120,9 @@ def main():
         (["promises"], "promises"),
         (["assets", "dsh"], "assets"),
         (["project", "dsh", "--json"], "project --json"),
-        (["recall", "备份"], "recall"),
+        # 2026-11-30 复审：recall 要传时间窗口（7d），传关键词只会得到「认不出这个窗口」——
+        # 那样测的是「报错不崩」，不是「真查到了」。
+        (["recall", "7d"], "recall"),
         (["expand", "备份"], "expand"),
         (["file", "备份"], "file"),
         (["why", "备份"], "why"),
