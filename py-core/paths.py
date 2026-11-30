@@ -106,11 +106,16 @@ def config_path():
 
 
 def agent_name():
-    """AI 的名字：config.json 的 `agent.name`（默认「鱼」）。
+    """AI 的名字：config.json 的 `agent.name`（默认 "DeepSeek"，本机配成「鱼」）。
 
     2026-11-24 用户提：恢复文档里写死了「鱼」，别人不一定叫这个。
     **改成可配**——不配就用默认，换名字不影响任何数据。
-    优先级：环境变量 DSH_AGENT_NAME > config.json 的 agent.name > "鱼"
+    优先级：环境变量 DSH_AGENT_NAME > config.json 的 agent.name > "DeepSeek"
+
+    2026-11-30 复审意见：文档原来写「默认「鱼」/ > "鱼"」，和最后一行 return 对不上，已改成一致。
+    另外这里 `except Exception: pass` 是**故意**吞掉 JSON 解析错误——
+    本函数只负责「取不到就用默认」，**不负责报配置损坏**；
+    配置坏没坏由 `mem.py status --diag` 提示。
     """
     env = os.environ.get("DSH_AGENT_NAME")
     if env:

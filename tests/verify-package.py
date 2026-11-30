@@ -71,6 +71,15 @@ def main():
     check("无用户 config.json", not bad_conf, str(bad_conf[:2]))
     check("有 config.example.json", has_example)
     check("有插件入口 py-core/mem.py", has_entry)
+    # 2026-11-30 复审意见：files 白名单包整个目录时，这些最容易漏进包
+    # （调试库 / 日志 / 包套包 / 环境文件 / 系统与编辑器垃圾 / 其他缓存）
+    junk_suffix = (".db", ".sqlite", ".sqlite3", ".log", ".env", ".pyo",
+                   ".tgz", ".swp", ".swo", ".bak", ".pytest_cache")
+    junk_names = (".DS_Store", "Thumbs.db", "desktop.ini")
+    junk = [n for n in names
+            if n.endswith(junk_suffix) or n.endswith("~")
+            or any(n.split("/")[-1] == j for j in junk_names)]
+    check("无调试/环境垃圾（db/log/env/DS_Store 等）", not junk, str(junk[:3]))
     print("  文件数: %d" % len(names))
 
     # ── ② 解包 ──────────────────────────────────────────────────

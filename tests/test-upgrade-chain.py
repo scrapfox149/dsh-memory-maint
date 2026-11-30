@@ -134,11 +134,29 @@ def main():
           after.get("backup", {}).get("targets") == ["X:\\upgrade-a", "X:\\upgrade-b"],
           repr(after.get("backup", {}).get("targets")))
 
-    # 8) 断言：段没少（升级不会删掉用户已有的段）
-    with open(os.path.join(plugin, "config.example.json"), encoding="utf-8") as f:
-        expect = set(json.load(f).keys())
-    check("新版需要的段一个不少", expect <= set(after.keys()),
-          "缺 %s" % sorted(expect - set(after.keys())))
+    # 8) 断言：这份「可能缺新段」的旧配置，新版能跑
+    # 2026-11-30 复审意见：原来写 expect <= set(after.keys())，
+    # 一旦以后 config.example.json 新增顶层段，老用户旧配置本来就没有这个段 → 必然误报。
+    # 改成：拿这份旧配置直接跑新版 start，不崩、有结论，就算兼容。
+    r = run([PY, os.path.join(plugin, "py-core", "mem.py"), "start"], env=env)
+    out2 = (r.stdout or "") + (r.stderr or "")
+    check("旧配置（可能缺新段）跑新版 start 不崩",
+          r.returncode in (0, 1) and "Traceback" not in out2,
+          "rc=%d %s" % (r.returncode,
+                        out2.strip().splitlines()[-1][:60] if out2.strip() else "无输出"))
+
+    # 9) 双份配置共存：插件根也放一份（不同值），工作区那份必须优先
+    # 2026-11-30 复审意见点名的场景——「升级前插件根和工作区都有配置、两份不同」。
+    plugin_cfg = os.path.join(plugin, "config.json")
+    with open(plugin_cfg, "w", encoding="utf-8") as f:
+        json.dump({"agent": {"name": "插件根旧值"}}, f, ensure_ascii=False)
+    rp2 = run([PY, "-c", probe], env=env)
+    try:
+        name2 = json.loads(rp2.stdout)["name"]
+    except Exception:
+        name2 = "<解析失败:%s>" % (rp2.stderr or "")[-60:]
+    check("双份配置时工作区优先", name2 == "升级链测试", "实际 %r" % name2)
+    os.remove(plugin_cfg)
 
     total = len(passed) + len(failed)
     print("\n" + "=" * 60)
