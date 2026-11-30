@@ -84,6 +84,27 @@ def export_dir():
 # ⚠ 下面这个函数的逻辑要和内存-镜像保持一致：
 #   `lib/index.js` 的 `PLUGIN_CONFIG`（Node 侧读同一份 config.json）
 #   `modules/backup/rescue/py/*.py` 的两个内联 `_ws()`（救生圈保持自包含，不 import 本模块）
+def config_path():
+    """配置文件位置：**工作区优先，插件根兜底**。
+
+    2026-11-30（升级链测试抓到的）：原来只有 agent_name() 读插件根，
+    而用户按 0.5.0 的新规矩把 config.json 放在工作区——
+    升级替换插件目录后，工作区那份读不到，名字就"丢"了
+    （测试实测：改过的「升级链测试」变回默认值）。
+
+    与 `lib/index.js` 的 `configPath()`、`memory-start.py` / `memory-assets.py`
+    的候选顺序保持一致：**两个位置，工作区优先**。
+    """
+    try:
+        p = sub("tools", "dsh-memory-maint", "config.json")
+        if os.path.isfile(p):
+            return p
+    except RuntimeError:
+        pass   # 找不到工作区标记（新用户 / CI）→ 回落插件根
+    return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        "config.json")
+
+
 def agent_name():
     """AI 的名字：config.json 的 `agent.name`（默认「鱼」）。
 
@@ -96,8 +117,7 @@ def agent_name():
         return env
     try:
         import json
-        p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                         "config.json")
+        p = config_path()
         if os.path.isfile(p):
             with open(p, encoding="utf-8") as f:
                 v = (json.load(f).get("agent") or {}).get("name")

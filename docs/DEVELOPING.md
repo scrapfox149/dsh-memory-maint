@@ -480,10 +480,17 @@ python tests/verify-design.py     # 像设计（行为符合设计意图）
 
 **④ 打包验包**
 ```powershell
-node <dsН>/node/bin/node.exe <dsН>/pnpm/bin/pnpm.cjs pack
-tar -tzf dsh-memory-maint-X.Y.Z.tgz | ...
+# 先清缓存（2026-11-30：files 白名单会把 __pycache__ 一起收进去）
+node scripts/clean-pycache.mjs
+node <dsН>/node/bin/node.exe <dsН>/pnpm/bin/pnpm.cjs pack --pack-destination ../../tmp/pack
+# 验包内容 + 干净环境装上去能不能跑（27 项）
+python tests/verify-package.py --tgz ../../tmp/pack/dsh-memory-maint-X.Y.Z.tgz
 ```
 必须：**无 `__pycache__` / 无 `tests/` / 无 `config.json` / 有 `config.example.json`**。
+
+> **`.npmignore` 在 `files` 白名单下不生效**（2026-11-30 实测）——想排除东西只能先删，
+> 或者别用目录级的 `files`。`prepack` 钩子在我们「用绝对路径调 pnpm」的打包方式下会找不到 `node`，
+> 所以改成打包前手动跑清理脚本。
 
 **⑤ 问用户「发吗」**
 
