@@ -10,6 +10,7 @@
 | **`test-mem-plugin.py`** | 冒烟：35 个脚本都能跑、不抛 Traceback | **每次改完必跑** |
 | **`test-full.py`** | 全量：15 组极限场景（42 断言） | **发版前必跑** |
 | `test-make-db.py` | 造一个结构对齐的空库（CI 用） | 不单独跑，CI 里调 |
+| **`test-client-render.mjs`** | 设置页（`lib/client.js`）**真渲染 8 项**：不白屏 / 警告进树 / 提交回填 / 加载自检 / 连写识别 / 非路径字段不发请求 | **改 `lib/client.js` 后必跑**（`node --check` 查不出作用域错误） |
 
 ## 怎么跑
 
@@ -19,6 +20,7 @@ python test-units.py
 python test-mem-plugin.py                    # 用工作区的真库
 python test-mem-plugin.py --db tmp/ci.db     # 用指定库
 python test-full.py
+node test-client-render.mjs                  # 设置页渲染冒烟（要 node ≥ 18）
 ```
 
 **三个脚本都从自己所在目录往上找插件根**（含 `py-core` 的那层），
