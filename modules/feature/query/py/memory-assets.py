@@ -122,7 +122,7 @@ def selftest():
         print("  %s %s%s" % ("✅" if ok else "❌", name, ("  → " + detail) if detail else ""))
 
     # ① projects_of：逗号/中文逗号/空
-    check("projects_of 拆多项目", projects_of({"project": "dsh, 某某某项目"}) == ["dsh", "某某某项目"])
+    check("projects_of 拆多项目", projects_of({"project": "dsh, 某某项目"}) == ["dsh", "某某项目"])
     check("projects_of 处理中文逗号", projects_of({"project": "a，b"}) == ["a", "b"])
     check("projects_of 空字段返回空", projects_of({"project": ""}) == [])
 

@@ -58,7 +58,7 @@
 ```json
 "assets": {
   "dsh": ["tools/dsh-memory-maint", "docs"],
-  "某某某项目": ["docs/shield-target"]
+  "某某项目": ["docs/shield-target"]
 }
 ```
 
